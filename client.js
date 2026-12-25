@@ -700,9 +700,8 @@ function createBrowserSession(options) {
         return;
       ready = true;
       observe(false);
-      const target = pendingUrl ?? state.entries[state.index]?.url;
-      if (target)
-        loadIntoGuest(target);
+      if (pendingUrl)
+        loadIntoGuest(pendingUrl);
     });
     el.addEventListener("did-navigate", () => {
       if (guest === el)
@@ -2586,6 +2585,7 @@ function MarkdownOutlineBody(props) {
 
 // src/client/index.js
 var inject = ["slots", "locale", "sidebarRight", "sidebarRightTabs", "documentPreviews"];
+var desktop = typeof globalThis !== "undefined" && globalThis.dshDesktop !== undefined && globalThis.dshDesktop.protocolVersion === 1;
 function apply(ctx) {
   const t = ctx.locale.bind(NS);
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), "sidebar-suite: copy");
@@ -2594,6 +2594,7 @@ function apply(ctx) {
     kind: BROWSER_KIND,
     multiple: true,
     priority: "extension",
+    keepMounted: desktop,
     title: () => t("browser.tabTitle"),
     guide: [{
       id: "new",

@@ -367,8 +367,12 @@ export function createBrowserSession(options) {
       if (guest !== el) return;
       ready = true;
       observe(false);
-      const target = pendingUrl ?? state.entries[state.index]?.url;
-      if (target) loadIntoGuest(target);
+      // dom-ready fires after EVERY committed document, not just the first one.
+      // The current stack entry must never be re-issued here: each load commits
+      // again and fires dom-ready again, an endless reload loop. Only an
+      // explicitly pending request may start a load — mirrors the shipped
+      // browser's loadPending().
+      if (pendingUrl) loadIntoGuest(pendingUrl);
     });
     el.addEventListener('did-navigate', () => {
       if (guest === el) observe(true);

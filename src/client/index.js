@@ -17,6 +17,11 @@ import { MarkdownOutlineBody } from './markdown/MarkdownOutlineBody.js';
 /** Services the suite registers into. */
 export const inject = ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'documentPreviews'];
 
+/** The desktop carrier, detected by the same rule the browser session uses. */
+const desktop = typeof globalThis !== 'undefined'
+  && globalThis.dshDesktop !== undefined
+  && globalThis.dshDesktop.protocolVersion === 1;
+
 /**
  * Register the suite for the plugin lifetime.
  * @param {any} ctx - client plugin context.
@@ -31,6 +36,10 @@ export function apply(ctx) {
     kind: BROWSER_KIND,
     multiple: true,
     priority: 'extension',
+    // Desktop tabs declare keepMounted so the sidebar preserves the webview's
+    // DOM across tab switches, session switches, collapse and floating; without
+    // it every switch disposes the session and the page reloads on return.
+    keepMounted: desktop,
     title: () => t('browser.tabTitle'),
     // The extension band holds this kind, and the guide only lists entries of the type in force:
     // without this the built-in browser's start-page door would vanish with the takeover.

@@ -103,6 +103,12 @@ test('apply registers the tab types, the bodies, the title and the Markdown prev
   expect(types.every((type) => typeof type.title() === 'string')).toBe(true);
   expect(types.every((type) => type.priority === 'extension')).toBe(true);
   expect(types[0].multiple).toBe(true);
+  // keepMounted preserves the desktop webview across tab/session switches; the
+  // bun test env has no desktop carrier, so the flag must be false here.
+  expect(types[0].keepMounted).toBe(false);
+  // Desktop keeps visited browser bodies mounted so the webview survives tab and
+  // session switches; this test env has no desktop carrier, so it must be off.
+  expect(types[0].keepMounted).toBe(false);
   // The extension band holds the `browser` kind, so the guide only lists what our definition
   // contributes: without a guide entry the built-in browser's start-page door disappears.
   for (const type of types) {
