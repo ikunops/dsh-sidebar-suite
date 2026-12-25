@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "侧栏增强套件",
+    "description": "为右侧栏加上带持久历史记录的会话浏览器、可按标题跳转的 Markdown 目录视图，以及一个能直接开文件、开网址的新标签页。",
+    "detail": "docs/DETAIL.md"
+  }
+}

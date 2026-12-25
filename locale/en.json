@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Sidebar suite",
+    "description": "Adds a session browser with persistent navigation history, a Markdown viewer with a clickable outline, and a new-tab page that opens files and URLs directly.",
+    "detail": "docs/DETAIL.md"
+  }
+}

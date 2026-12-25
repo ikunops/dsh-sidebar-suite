@@ -1,0 +1,25 @@
+/** Shared identifiers for the sidebar suite. */
+
+/** Copy namespace used with `ctx.locale`. */
+export const NS = 'sidebarSuite';
+
+/** Tab kind of the enhanced browser (shadows the built-in `browser` kind). */
+export const BROWSER_KIND = 'browser';
+
+/** Tab kind of the standalone history page. */
+export const HISTORY_KIND = 'browser-history';
+
+/** Sidebar right tab type id for the browser. */
+export const BROWSER_ID = 'dsh-sidebar-suite/browser';
+
+/** Sidebar right tab type id for the history page. */
+export const HISTORY_ID = 'dsh-sidebar-suite/history';
+
+/** Document preview renderer id for Markdown with outline. */
+export const MARKDOWN_ID = 'dsh-sidebar-suite/markdown';
+
+/** Host history endpoint (relative; works on dsh-app://app and http origins). */
+export const HISTORY_API = '/dsh-sidebar-suite/history';
+
+/** Local storage key prefix for per-tab browser state. */
+export const BROWSER_STORAGE_PREFIX = 'dsh-sidebar-suite.browser.v1';
