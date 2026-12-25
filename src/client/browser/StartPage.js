@@ -168,7 +168,7 @@ export function StartPage(props) {
           type: 'text',
           value: query,
           placeholder: t('start.searchPlaceholder'),
-          'aria-label': t('start.searchPlaceholder'),
+          'aria-label': t('start.searchLabel'),
           spellCheck: false,
           autoComplete: 'off',
           onChange: (event) => setQuery(event.target.value),
@@ -209,7 +209,7 @@ export function StartPage(props) {
               type: 'text',
               value: filePath,
               placeholder: t('start.filePlaceholder'),
-              'aria-label': t('start.filePlaceholder'),
+              'aria-label': t('start.fileLabel'),
               spellCheck: false,
               autoComplete: 'off',
               // eslint-disable-next-line jsx-a11y/no-autofocus

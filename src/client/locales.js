@@ -49,6 +49,7 @@ export const zh = {
   'history.copied': '已复制',
 
   'start.searchPlaceholder': '搜索历史或输入网址',
+  'start.searchLabel': '搜索或打开',
   'start.go': '打开',
   'start.openSection': '打开',
   'start.recentSection': '最近打开',
@@ -56,6 +57,7 @@ export const zh = {
   'start.fileTitle': '文件',
   'start.fileDescription': '输入路径，在侧栏中打开文件',
   'start.filePlaceholder': '粘贴绝对路径或工作区路径',
+  'start.fileLabel': '文件路径',
   'start.fileHint': '支持绝对路径（D:/…）与当前会话工作区内的相对路径',
   'start.fileFailed': '无法打开这个路径',
   'start.browserTitle': '浏览器',
@@ -64,6 +66,7 @@ export const zh = {
   'start.historyDescription': '重新打开访问过的页面',
   'start.recentEmpty': '还没有最近打开的页面',
   'guide.searchPlaceholder': '搜索最近打开、输入网址或文件路径',
+  'guide.searchLabel': '搜索或打开',
   'guide.hint': '网址在浏览器中打开，文件路径直接预览，其余文字用来筛选入口。',
   'guide.entriesEmpty': '没有匹配的功能',
 
@@ -145,6 +148,7 @@ export const en = {
   'history.copied': 'Copied',
 
   'start.searchPlaceholder': 'Search history or enter a URL',
+  'start.searchLabel': 'Search or open',
   'start.go': 'Open',
   'start.openSection': 'Open',
   'start.recentSection': 'Recently opened',
@@ -152,6 +156,7 @@ export const en = {
   'start.fileTitle': 'File',
   'start.fileDescription': 'Enter a path to open a file in the sidebar',
   'start.filePlaceholder': 'Paste an absolute or workspace path',
+  'start.fileLabel': 'File path',
   'start.fileHint': 'Accepts absolute paths (D:/...) and paths inside this session workspace',
   'start.fileFailed': 'This path cannot be opened',
   'start.browserTitle': 'Browser',
@@ -160,6 +165,7 @@ export const en = {
   'start.historyDescription': 'Reopen pages you visited',
   'start.recentEmpty': 'Nothing opened recently yet',
   'guide.searchPlaceholder': 'Search recent pages, enter a URL or a file path',
+  'guide.searchLabel': 'Search or open',
   'guide.hint': 'A URL opens in the browser, a file path opens its preview, anything else filters the doors.',
   'guide.entriesEmpty': 'No door matches this search',
 

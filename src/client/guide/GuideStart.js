@@ -230,7 +230,7 @@ export function GuideStart(props) {
           type: 'text',
           value: query,
           placeholder: t('guide.searchPlaceholder'),
-          'aria-label': t('guide.searchPlaceholder'),
+          'aria-label': t('guide.searchLabel'),
           spellCheck: false,
           autoComplete: 'off',
           onChange: (event) => {

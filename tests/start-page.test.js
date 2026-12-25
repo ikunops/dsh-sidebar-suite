@@ -120,6 +120,26 @@ function flatten(node) {
 }
 
 /**
+ * Visit every element in a rendered tree.
+ * @param {any} node - element, array or scalar.
+ * @param {(element: any) => void} visit - called for each element.
+ */
+function walk(node, visit) {
+  if (node === null || node === undefined || node === false) return;
+  if (Array.isArray(node)) {
+    for (const child of node) walk(child, visit);
+    return;
+  }
+  if (typeof node === 'string' || typeof node === 'number') return;
+  visit(node);
+  if (typeof node.type === 'function') {
+    walk(node.type(node.props), visit);
+    return;
+  }
+  walk(node.props?.children, visit);
+}
+
+/**
  * Render the component, running effects and re-rendering while state settles.
  * @param {Record<string, unknown>} props - component props.
  * @returns {Promise<string>} flattened markup.
@@ -227,7 +247,50 @@ test('every start-page string is translated in both locales', () => {
       expect(dict[key].length).toBeGreaterThan(0);
     }
     expect(dict['start.searchPlaceholder']).toBeDefined();
+    expect(dict['start.searchLabel']).toBeDefined();
+    expect(dict['start.fileLabel']).toBeDefined();
     expect(dict['start.recentEmpty']).toBeDefined();
     expect(dict['start.fileFailed']).toBeDefined();
+    expect(dict['start.searchLabel']).not.toBe(dict['start.searchPlaceholder']);
+    expect(dict['start.fileLabel']).not.toBe(dict['start.filePlaceholder']);
   }
+});
+
+test('form fields carry an accessible name that differs from their placeholder', async () => {
+  // dsh-webkit attaches its trigger buttons to any form whose input repeats the
+  // placeholder as aria-label; distinct names keep it out of the start-page forms.
+  history.entries = [];
+  slots = [];
+  let tree;
+  for (let pass = 0; pass < 8; pass += 1) {
+    cursor = 0;
+    pending = false;
+    scheduled = [];
+    tree = tinyReact.createElement(StartPage, props);
+    if (pass === 0) {
+      walk(tree, (node) => {
+        if (node.type === 'button' && node.props?.['aria-expanded'] === false) node.props.onClick();
+      });
+    }
+    const effects = scheduled;
+    scheduled = [];
+    for (const effect of effects) await effect();
+    if (!pending && pass > 0) break;
+  }
+  const forms = [];
+  walk(tree, (node) => {
+    if (node.type === 'form') forms.push(node);
+  });
+  expect(forms).toHaveLength(2);
+  const inputs = [];
+  for (const form of forms) {
+    walk(form, (node) => {
+      if (node.type === 'input') inputs.push(node);
+    });
+  }
+  expect(inputs).toHaveLength(2);
+  expect(inputs[0].props.placeholder).toBe('start.searchPlaceholder');
+  expect(inputs[0].props['aria-label']).toBe('start.searchLabel');
+  expect(inputs[1].props.placeholder).toBe('start.filePlaceholder');
+  expect(inputs[1].props['aria-label']).toBe('start.fileLabel');
 });

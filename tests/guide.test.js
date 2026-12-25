@@ -219,6 +219,14 @@ test('the new-tab page lists a door per registered kind', async () => {
   expect(markup).toContain('start.recentEmpty');
 });
 
+test('the search field keeps its accessible name distinct from the placeholder', async () => {
+  history.entries = [];
+  const { tree } = await render(propsFor({ calls: [] }));
+  const [input] = collect(tree, 'dshss-start-search').flatMap((form) => collect(form, 'input'));
+  expect(input.props.placeholder).toBe('guide.searchPlaceholder');
+  expect(input.props['aria-label']).toBe('guide.searchLabel');
+});
+
 test('opening a door replaces this tab and closes it', async () => {
   history.entries = [];
   const log = { calls: [] };

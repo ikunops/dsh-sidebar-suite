@@ -1,6 +1,6 @@
 {
   "name": "dsh-sidebar-suite",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Sidebar browser history and Markdown outline for DS Harness",
   "private": true,
   "license": "AGPL-3.0-only",

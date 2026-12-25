@@ -136,6 +136,7 @@ var zh = {
   "history.copyUrl": "复制链接",
   "history.copied": "已复制",
   "start.searchPlaceholder": "搜索历史或输入网址",
+  "start.searchLabel": "搜索或打开",
   "start.go": "打开",
   "start.openSection": "打开",
   "start.recentSection": "最近打开",
@@ -143,6 +144,7 @@ var zh = {
   "start.fileTitle": "文件",
   "start.fileDescription": "输入路径，在侧栏中打开文件",
   "start.filePlaceholder": "粘贴绝对路径或工作区路径",
+  "start.fileLabel": "文件路径",
   "start.fileHint": "支持绝对路径（D:/…）与当前会话工作区内的相对路径",
   "start.fileFailed": "无法打开这个路径",
   "start.browserTitle": "浏览器",
@@ -151,6 +153,7 @@ var zh = {
   "start.historyDescription": "重新打开访问过的页面",
   "start.recentEmpty": "还没有最近打开的页面",
   "guide.searchPlaceholder": "搜索最近打开、输入网址或文件路径",
+  "guide.searchLabel": "搜索或打开",
   "guide.hint": "网址在浏览器中打开，文件路径直接预览，其余文字用来筛选入口。",
   "guide.entriesEmpty": "没有匹配的功能",
   "time.now": "刚刚",
@@ -226,6 +229,7 @@ var en = {
   "history.copyUrl": "Copy link",
   "history.copied": "Copied",
   "start.searchPlaceholder": "Search history or enter a URL",
+  "start.searchLabel": "Search or open",
   "start.go": "Open",
   "start.openSection": "Open",
   "start.recentSection": "Recently opened",
@@ -233,6 +237,7 @@ var en = {
   "start.fileTitle": "File",
   "start.fileDescription": "Enter a path to open a file in the sidebar",
   "start.filePlaceholder": "Paste an absolute or workspace path",
+  "start.fileLabel": "File path",
   "start.fileHint": "Accepts absolute paths (D:/...) and paths inside this session workspace",
   "start.fileFailed": "This path cannot be opened",
   "start.browserTitle": "Browser",
@@ -241,6 +246,7 @@ var en = {
   "start.historyDescription": "Reopen pages you visited",
   "start.recentEmpty": "Nothing opened recently yet",
   "guide.searchPlaceholder": "Search recent pages, enter a URL or a file path",
+  "guide.searchLabel": "Search or open",
   "guide.hint": "A URL opens in the browser, a file path opens its preview, anything else filters the doors.",
   "guide.entriesEmpty": "No door matches this search",
   "time.now": "just now",
@@ -1305,7 +1311,7 @@ function StartPage(props) {
     type: "text",
     value: query,
     placeholder: t("start.searchPlaceholder"),
-    "aria-label": t("start.searchPlaceholder"),
+    "aria-label": t("start.searchLabel"),
     spellCheck: false,
     autoComplete: "off",
     onChange: (event) => setQuery(event.target.value)
@@ -1328,7 +1334,7 @@ function StartPage(props) {
     type: "text",
     value: filePath,
     placeholder: t("start.filePlaceholder"),
-    "aria-label": t("start.filePlaceholder"),
+    "aria-label": t("start.fileLabel"),
     spellCheck: false,
     autoComplete: "off",
     autoFocus: true,
@@ -1392,23 +1398,23 @@ html:has([data-dockkit-pointer]) .dshss-webview { pointer-events: none; }
 .dshss-link-btn { border: 0; background: transparent; padding: 2px 4px; font-size: 12px; font-family: inherit; color: var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); cursor: pointer; border-radius: var(--dsw-radius-sm, 6px); }
 .dshss-link-btn:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,0.14)); }
 .dshss-link-btn:disabled { opacity: 0.5; cursor: default; }
-.dshss-history-root { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0; color: var(--dsw-alias-label-primary); font-family: var(--dsw-font, system-ui, -apple-system, "Segoe UI", sans-serif); font-size: 13px; }
-.dshss-history-head { display: flex; align-items: center; gap: 4px; padding: 10px 12px 8px; flex: 0 0 auto; }
-.dshss-history-heading { font-size: 14px; font-weight: 600; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dshss-history-count { font-size: 12px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); margin-left: 6px; font-weight: 400; }
-.dshss-history-search { display: flex; align-items: center; gap: 6px; padding: 0 12px 8px; flex: 0 0 auto; }
-.dshss-history-search input { flex: 1 1 auto; min-width: 0; height: 30px; box-sizing: border-box; padding: 0 9px; font: inherit; font-size: 12px; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-1, rgba(127,127,127,0.08)); border: 0.5px solid var(--dsw-alias-border-l2, rgba(127,127,127,0.25)); border-radius: var(--dsw-radius-sm, 6px); outline: none; }
-.dshss-history-search input:focus { border-color: var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); }
-.dshss-history-list { list-style: none; margin: 0; padding: 4px 6px 12px; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
-.dshss-history-row { display: flex; align-items: center; gap: 2px; border-radius: var(--dsw-radius-sm, 6px); }
-.dshss-history-row:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,0.14)); }
-.dshss-history-open { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 8px; border: 0; border-radius: var(--dsw-radius-sm, 6px); background: transparent; color: inherit; text-align: left; cursor: pointer; font: inherit; }
-.dshss-history-open:hover { background: transparent; }
-.dshss-history-open:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); outline-offset: -2px; }
+.dshss-page { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0; color: var(--dsw-alias-label-primary); font-family: var(--dsw-font, system-ui, -apple-system, "Segoe UI", sans-serif); font-size: 13px; line-height: 1.5; }
+.dshss-page-head { display: flex; align-items: center; gap: 4px; padding: 10px 12px 8px; flex: 0 0 auto; }
+.dshss-page-title { font-size: 14px; font-weight: 600; flex: 0 0 auto; color: var(--dsw-alias-label-primary); }
+.dshss-spacer { flex: 1 1 auto; min-width: 0; }
+.dshss-page-search { display: flex; align-items: center; gap: 6px; padding: 0 12px 8px; flex: 0 0 auto; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
+.dshss-page-search input { flex: 1 1 auto; min-width: 0; height: 30px; box-sizing: border-box; padding: 0 9px; font: inherit; font-size: 12px; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-1, rgba(127,127,127,0.08)); border: 0.5px solid var(--dsw-alias-border-l2, rgba(127,127,127,0.25)); border-radius: var(--dsw-radius-sm, 6px); outline: none; }
+.dshss-page-search input:focus { border-color: var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); }
+.dshss-page-list { list-style: none; margin: 0; padding: 4px 6px 12px; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+.dshss-page-row { display: flex; align-items: center; gap: 2px; border-radius: var(--dsw-radius-sm, 6px); }
+.dshss-page-row:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,0.14)); }
+.dshss-page-open { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 8px; border: 0; border-radius: var(--dsw-radius-sm, 6px); background: transparent; color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.dshss-page-open:hover { background: transparent; }
+.dshss-page-open:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); outline-offset: -2px; }
+.dshss-page-actions { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; padding-right: 4px; }
 .dshss-history-remove { width: 26px; height: 26px; opacity: 0; margin-right: 2px; }
 .dshss-history-row:hover .dshss-history-remove, .dshss-history-remove:focus-visible { opacity: 1; }
-.dshss-history-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 40px 16px; text-align: center; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); font-size: 12px; line-height: 1.6; }
-.dshss-history-empty-title { font-size: 13px; color: var(--dsw-alias-label-secondary); }
+.dshss-page-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 40px 16px; text-align: center; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); font-size: 12px; line-height: 1.6; flex: 1 1 auto; min-height: 0; }
 .dshss-confirm-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 0.5px solid var(--dsw-alias-border-l3, var(--dsw-alias-border-l2)); font-size: 12px; color: var(--dsw-alias-label-secondary); flex: 0 0 auto; }
 .dshss-confirm-bar-text { flex: 1 1 auto; min-width: 0; }
 .dshss-btn { height: 26px; padding: 0 10px; border: 0.5px solid var(--dsw-alias-border-l2, rgba(127,127,127,0.3)); border-radius: var(--dsw-radius-sm, 6px); background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
@@ -1962,7 +1968,7 @@ function GuideStart(props) {
     type: "text",
     value: query,
     placeholder: t("guide.searchPlaceholder"),
-    "aria-label": t("guide.searchPlaceholder"),
+    "aria-label": t("guide.searchLabel"),
     spellCheck: false,
     autoComplete: "off",
     onChange: (event) => {
