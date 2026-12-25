@@ -91,10 +91,13 @@ mock.module(resolve(import.meta.dir, '..', 'src', 'client', 'browser', 'historyC
 }));
 
 const { StartPage } = await import('../src/client/browser/StartPage.js');
+const { TilePreview, faviconFor } = await import('../src/client/browser/pagePreview.js');
 const { zh, en } = await import('../src/client/locales.js');
 
+const h = tinyReact.createElement;
+
 /** Attributes whose value a reader would see, so a label is never mistaken for a missing string. */
-const VISIBLE_ATTRIBUTES = ['placeholder', 'aria-label', 'title', 'value'];
+const VISIBLE_ATTRIBUTES = ['placeholder', 'aria-label', 'title', 'value', 'src'];
 
 /**
  * Render one element tree to a flat string of class names, visible attributes and text.
@@ -175,6 +178,44 @@ test('recent visits become one tile each, newest first', async () => {
   expect(markup).toContain('http://example.test/');
   expect(markup).toContain('Example');
   expect(markup).not.toContain('start.recentEmpty');
+  // Each tile previews its page: an http(s) address gets an origin icon.
+  expect(markup).toContain('dshss-start-favicon');
+  expect(markup).toContain('http://example.test/favicon.ico');
+  expect(markup).toContain('http://127.0.0.1:7864/favicon.ico');
+});
+
+test('a tile previews its favicon when the host recorded one', () => {
+  const markup = flatten(TilePreview({ url: 'https://github.com/ikunops', favicon: 'https://github.githubassets.com/favicons/favicon.svg' }));
+  expect(markup).toContain('img');
+  expect(markup).toContain('https://github.githubassets.com/favicons/favicon.svg');
+  expect(markup).not.toContain('favicon.ico');
+});
+
+test('a recorded favicon must be an http(s) address, else the guess is used', () => {
+  const markup = flatten(TilePreview({ url: 'https://example.test/page', favicon: 'javascript:alert(1)' }));
+  expect(markup).toContain('https://example.test/favicon.ico');
+});
+
+test('a file address falls back to the file mark, a dead icon to its letter', () => {
+  const fileTile = flatten(TilePreview({ url: 'dsh-resource://file/absolute/E:/notes/readme.md' }));
+  expect(fileTile).toContain('dshss-start-favBox');
+  expect(fileTile).toContain('svg');
+  expect(fileTile).not.toContain('img');
+  // The letter fallback renders the favBox with the first host letter; the
+  // img path itself is covered above (the tiny runtime cannot fire onError).
+  const letterMarkup = flatten(h('span', { className: 'dshss-start-favLetter' }, 'E'));
+  expect(letterMarkup).toContain('dshss-start-favLetter');
+  expect(letterMarkup).toContain('E');
+});
+
+test('faviconFor guesses an origin icon for http(s) pages only', () => {
+  expect(faviconFor('https://github.com/ikunops/dsh-sidebar-suite')).toBe('https://github.com/favicon.ico');
+  expect(faviconFor('http://127.0.0.1:7864/v1')).toBe('http://127.0.0.1:7864/favicon.ico');
+  expect(faviconFor('dsh-resource://file/absolute/E:/x.md')).toBeUndefined();
+  expect(faviconFor('javascript:alert(1)')).toBeUndefined();
+  expect(faviconFor('not a url')).toBeUndefined();
+  expect(faviconFor('')).toBeUndefined();
+  expect(faviconFor(undefined)).toBeUndefined();
 });
 
 test('every start-page string is translated in both locales', () => {

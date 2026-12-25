@@ -92,6 +92,15 @@ html:has([data-dockkit-pointer]) .dshss-webview { pointer-events: none; }
 .dshss-start-tile:hover { border-color: var(--dsw-alias-border-l1, rgba(127,127,127,0.35)); background: var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,0.1)); }
 .dshss-start-tile:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); outline-offset: -2px; }
 .dshss-start-shot { display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 10; margin-bottom: 8px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,0.1)); }
+.dshss-start-favBox { display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; overflow: hidden; border: 0.5px solid var(--dsw-alias-border-l2, rgba(127,127,127,0.16)); border-radius: 14px; background: var(--dsw-alias-bg-layer-1, rgba(127,127,127,0.08)); }
+.dshss-start-favicon { width: 36px; height: 36px; object-fit: contain; border-radius: 8px; }
+.dshss-start-favLetter { font-size: 22px; font-weight: 600; line-height: 1; color: var(--dsw-alias-label-secondary); }
+.dshss-start-favBox { display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; overflow: hidden; border: 0.5px solid var(--dsw-alias-border-l2, rgba(127,127,127,0.16)); border-radius: 14px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); background: var(--dsw-alias-bg-layer-1, rgba(127,127,127,0.08)); }
+.dshss-start-favicon { width: 36px; height: 36px; object-fit: contain; border-radius: 8px; }
+.dshss-start-favLetter { font-size: 22px; font-weight: 600; line-height: 1; color: var(--dsw-alias-label-secondary); }
+.dshss-start-favBox { display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; overflow: hidden; border: 0.5px solid var(--dsw-alias-border-l2, rgba(127,127,127,0.16)); border-radius: 14px; background: var(--dsw-alias-bg-layer-1, rgba(127,127,127,0.08)); }
+.dshss-start-favicon { width: 36px; height: 36px; object-fit: contain; border-radius: 8px; }
+.dshss-start-favLetter { font-size: 22px; font-weight: 600; line-height: 1; color: var(--dsw-alias-label-secondary); }
 .dshss-start-tileTitle { padding: 0 10px; font-size: 12.5px; font-weight: 500; color: var(--dsw-alias-label-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dshss-start-tileUrl { padding: 0 10px; font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dshss-start-empty { padding: 18px 10px; font-size: 12px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }

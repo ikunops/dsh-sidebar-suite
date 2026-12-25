@@ -14,6 +14,7 @@ import { fileAddressFor } from '../../shared/address.js';
 import { parseBrowserAddress } from '../../shared/url.js';
 import { BROWSER_KIND } from '../constants.js';
 import { IconGlobe, IconSearch, IconGo } from '../icons.js';
+import { TilePreview } from '../browser/pagePreview.js';
 import { CSS } from '../styles.js';
 
 const h = React.createElement;
@@ -206,7 +207,7 @@ export function GuideStart(props) {
             title: entry.url,
             onClick: () => openUrl(entry.url),
           },
-          h('span', { className: 'dshss-start-shot' }, h(IconGlobe, { size: 32 })),
+          h(TilePreview, { key: entry.url, url: entry.url, favicon: entry.favicon }),
           h('span', { className: 'dshss-start-tileTitle' }, entry.title || entry.url),
           titled ? h('span', { className: 'dshss-start-tileUrl' }, entry.url) : null,
         );

@@ -11,9 +11,14 @@ import { test, expect, mock } from 'bun:test';
 import { resolve } from 'node:path';
 
 // The controller records visits through the history client; keep the test offline.
+const faviconCalls = [];
 mock.module(resolve(import.meta.dir, '..', 'src', 'client', 'browser', 'historyClient.js'), () => ({
   fetchHistory: async () => ({ entries: [], total: 0 }),
   recordVisit: async () => ({ ok: true }),
+  recordFavicon: async (entry) => {
+    faviconCalls.push({ ...entry });
+    return { ok: true, updated: true };
+  },
   removeVisit: async () => ({ ok: true }),
   clearHistory: async () => ({ ok: true }),
 }));
@@ -167,6 +172,46 @@ test('a restored stack loads its current entry exactly once on the first dom-rea
   } finally {
     // Restore runs first and cannot throw: a throwing cleanup would leak the
     // fake desktop bridge into the next test file (bun runs files in one process).
+    desktop.restore();
+  }
+});
+
+test('the webview favicon is recorded once per page and icon', async () => {
+  const desktop = installDesktop();
+  faviconCalls.length = 0;
+  try {
+    const session = createBrowserSession({ tabId: 't3', sessionId: 's3' });
+    session.attach(container, 'https://example.com/');
+    await settle();
+    const el = desktop.element();
+
+    el.dispatch('dom-ready');
+    el.dispatch('did-navigate');
+    expect(session.getState().entries[0].url).toBe('https://example.com/');
+
+    el.dispatch('page-favicon-updated', { favicons: ['https://example.com/icon.png'] });
+    expect(faviconCalls).toEqual([{ url: 'https://example.com/', favicon: 'https://example.com/icon.png' }]);
+
+    // The same icon again (a reload re-reports it) records nothing new.
+    el.dispatch('page-favicon-updated', { favicons: ['https://example.com/icon.png'] });
+    expect(faviconCalls).toHaveLength(1);
+
+    // A different page resets the suppression.
+    session.navigateTo('https://example.com/next');
+    el.dispatch('dom-ready');
+    el.dispatch('did-navigate');
+    el.dispatch('page-favicon-updated', { favicons: ['https://example.com/icon.png'] });
+    expect(faviconCalls).toEqual([
+      { url: 'https://example.com/', favicon: 'https://example.com/icon.png' },
+      { url: 'https://example.com/next', favicon: 'https://example.com/icon.png' },
+    ]);
+
+    // Non-http(s) candidates (data: blobs) are never stored.
+    el.dispatch('page-favicon-updated', { favicons: ['data:image/png;base64,AAAA'] });
+    expect(faviconCalls).toHaveLength(2);
+
+    session.dispose();
+  } finally {
     desktop.restore();
   }
 });

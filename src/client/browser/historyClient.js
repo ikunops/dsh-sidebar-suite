@@ -48,6 +48,18 @@ export function recordVisit(entry) {
 }
 
 /**
+ * @param {{url: string, favicon: string}} entry - page plus its favicon URL.
+ * @returns {Promise<{ok: true, updated: boolean}>} attachment result.
+ */
+export function recordFavicon(entry) {
+  return requestJson(`${HISTORY_API}/favicon`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ url: entry.url, favicon: entry.favicon }),
+  });
+}
+
+/**
  * @param {string} id - entry id.
  * @returns {Promise<{ok: true, removed: boolean}>} removal result.
  */

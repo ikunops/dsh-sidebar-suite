@@ -356,7 +356,7 @@ var IconClock = makeIcon([
 ]);
 
 // src/client/browser/BrowserBody.js
-var React4 = __toESM(require("react"), 1);
+var React5 = __toESM(require("react"), 1);
 
 // src/shared/url.js
 var MAX_BROWSER_URL_LENGTH = 16 * 1024;
@@ -428,6 +428,13 @@ function recordVisit(entry) {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ url: entry.url, title: entry.title, sessionId: entry.sessionId })
+  });
+}
+function recordFavicon(entry) {
+  return requestJson(`${HISTORY_API}/favicon`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ url: entry.url, favicon: entry.favicon })
   });
 }
 function removeVisit(id) {
@@ -543,6 +550,7 @@ function createBrowserSession(options) {
   }
   const RECORD_REPEAT_MS = 5000;
   let lastRecorded = { url: "", at: 0 };
+  let lastFavicon = { url: "", favicon: "" };
   function record(url, title) {
     const now = Date.now();
     if (url === lastRecorded.url && now - lastRecorded.at < RECORD_REPEAT_MS)
@@ -550,6 +558,14 @@ function createBrowserSession(options) {
     lastRecorded = { url, at: now };
     try {
       recordVisit({ url, title, sessionId }).catch(() => {});
+    } catch {}
+  }
+  function recordIcon(url, favicon) {
+    if (url === lastFavicon.url && favicon === lastFavicon.favicon)
+      return;
+    lastFavicon = { url, favicon };
+    try {
+      recordFavicon({ url, favicon }).catch(() => {});
     } catch {}
   }
   async function resolveWorkspace() {
@@ -726,6 +742,16 @@ function createBrowserSession(options) {
     el.addEventListener("page-title-updated", () => {
       if (guest === el)
         observe(true);
+    });
+    el.addEventListener("page-favicon-updated", (event) => {
+      if (guest !== el)
+        return;
+      const favicons = Array.isArray(event?.favicons) ? event.favicons : [];
+      const icon = favicons.find((candidate) => typeof candidate === "string" && /^https?:\/\//i.test(candidate));
+      const pageUrl = state.entries[state.index]?.url;
+      if (icon === undefined || pageUrl === undefined)
+        return;
+      recordIcon(pageUrl, icon);
     });
     el.addEventListener("did-fail-load", (event) => {
       if (guest !== el || event.isMainFrame === false || event.errorCode === -3)
@@ -1109,7 +1135,7 @@ function HistoryDrawer({ t, onPick, onOpenAll, onClose }) {
 }
 
 // src/client/browser/StartPage.js
-var React3 = __toESM(require("react"), 1);
+var React4 = __toESM(require("react"), 1);
 
 // src/shared/address.js
 function encodeSegment(segment) {
@@ -1135,18 +1161,70 @@ function fileAddressFor(sessionId, path) {
   return sessionFileAddress(sessionId, normalized);
 }
 
-// src/client/browser/StartPage.js
+// src/client/browser/pagePreview.js
+var React3 = __toESM(require("react"), 1);
 var h3 = React3.createElement;
+function faviconFor(url) {
+  if (typeof url !== "string" || url === "")
+    return;
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return;
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:" || parsed.hostname === "") {
+    return;
+  }
+  return `${parsed.protocol}//${parsed.host}/favicon.ico`;
+}
+function letterFor(url) {
+  if (typeof url !== "string" || url === "")
+    return;
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return;
+  }
+  const match = /[a-z0-9]/i.exec(parsed.hostname);
+  return match === null ? undefined : match[0].toUpperCase();
+}
+function TilePreview(props) {
+  const recorded = typeof props.favicon === "string" && /^https?:\/\//i.test(props.favicon) ? props.favicon : undefined;
+  const known = recorded ?? faviconFor(props.url);
+  const [failed, setFailed] = React3.useState(false);
+  let body;
+  if (known !== undefined && !failed) {
+    body = h3("img", {
+      className: "dshss-start-favicon",
+      src: known,
+      alt: "",
+      loading: "lazy",
+      draggable: false,
+      onError: () => setFailed(true)
+    });
+  } else if (typeof props.url === "string" && props.url.startsWith("dsh-resource:")) {
+    body = h3(IconFile, { size: 26 });
+  } else {
+    const letter = letterFor(props.url);
+    body = letter === undefined ? h3(IconGlobe, { size: 26 }) : h3("span", { className: "dshss-start-favLetter", "aria-hidden": "true" }, letter);
+  }
+  return h3("span", { className: "dshss-start-shot" }, h3("span", { className: "dshss-start-favBox" }, body));
+}
+
+// src/client/browser/StartPage.js
+var h4 = React4.createElement;
 var RECENT_TILES = 6;
 function StartPage(props) {
   const { t, sessionId, session, focusAddress, onOpenHistory, onOpenResource } = props;
-  const [query, setQuery] = React3.useState("");
-  const [entries, setEntries] = React3.useState([]);
-  const [status, setStatus] = React3.useState("loading");
-  const [fileOpen, setFileOpen] = React3.useState(false);
-  const [filePath, setFilePath] = React3.useState("");
-  const [fileFailure, setFileFailure] = React3.useState(undefined);
-  React3.useEffect(() => {
+  const [query, setQuery] = React4.useState("");
+  const [entries, setEntries] = React4.useState([]);
+  const [status, setStatus] = React4.useState("loading");
+  const [fileOpen, setFileOpen] = React4.useState(false);
+  const [filePath, setFilePath] = React4.useState("");
+  const [fileFailure, setFileFailure] = React4.useState(undefined);
+  React4.useEffect(() => {
     let alive = true;
     fetchHistory().then((data) => {
       if (!alive)
@@ -1201,7 +1279,7 @@ function StartPage(props) {
       setFileFailure(t("start.fileFailed"));
     }
   };
-  const card = (options) => h3("div", { key: options.key, className: "dshss-start-card" }, h3("span", { className: "dshss-start-cardIcon" }, h3(options.icon, { size: 18 })), h3("span", { className: "dshss-start-cardText" }, h3("span", { className: "dshss-start-cardTitle" }, options.title), h3("span", { className: "dshss-start-cardDesc" }, options.description)), h3("button", {
+  const card = (options) => h4("div", { key: options.key, className: "dshss-start-card" }, h4("span", { className: "dshss-start-cardIcon" }, h4(options.icon, { size: 18 })), h4("span", { className: "dshss-start-cardText" }, h4("span", { className: "dshss-start-cardTitle" }, options.title), h4("span", { className: "dshss-start-cardDesc" }, options.description)), h4("button", {
     type: "button",
     className: "dshss-start-open",
     "aria-expanded": options.expanded,
@@ -1209,21 +1287,21 @@ function StartPage(props) {
   }, t("start.openAction")));
   let recentBody;
   if (status === "loading" && entries.length === 0) {
-    recentBody = h3("div", { className: "dshss-start-empty" }, "…");
+    recentBody = h4("div", { className: "dshss-start-empty" }, "…");
   } else if (status === "error" && entries.length === 0) {
-    recentBody = h3("div", { className: "dshss-start-empty" }, t("browser.historyError"));
+    recentBody = h4("div", { className: "dshss-start-empty" }, t("browser.historyError"));
   } else if (tiles.length === 0) {
-    recentBody = h3("div", { className: "dshss-start-empty" }, needle === "" ? t("start.recentEmpty") : t("history.noResults"));
+    recentBody = h4("div", { className: "dshss-start-empty" }, needle === "" ? t("start.recentEmpty") : t("history.noResults"));
   } else {
-    recentBody = h3("div", { className: "dshss-start-tiles" }, tiles.map((entry) => h3("button", {
+    recentBody = h4("div", { className: "dshss-start-tiles" }, tiles.map((entry) => h4("button", {
       key: entry.id,
       type: "button",
       className: "dshss-start-tile",
       title: entry.url,
       onClick: () => session.loadInput(entry.url)
-    }, h3("span", { className: "dshss-start-shot" }, h3(IconGlobe, { size: 32 })), h3("span", { className: "dshss-start-tileTitle" }, entry.title || entry.url), entry.title && entry.title !== entry.url ? h3("span", { className: "dshss-start-tileUrl" }, entry.url) : null)));
+    }, h4(TilePreview, { key: entry.url, url: entry.url, favicon: entry.favicon }), h4("span", { className: "dshss-start-tileTitle" }, entry.title || entry.url), entry.title && entry.title !== entry.url ? h4("span", { className: "dshss-start-tileUrl" }, entry.url) : null)));
   }
-  return h3("div", { className: "dshss-start", "data-sidebar-suite": "start" }, h3("div", { className: "dshss-start-inner" }, h3("form", { className: "dshss-start-search", onSubmit: submitSearch, role: "search" }, h3(IconSearch, { size: 16 }), h3("input", {
+  return h4("div", { className: "dshss-start", "data-sidebar-suite": "start" }, h4("div", { className: "dshss-start-inner" }, h4("form", { className: "dshss-start-search", onSubmit: submitSearch, role: "search" }, h4(IconSearch, { size: 16 }), h4("input", {
     type: "text",
     value: query,
     placeholder: t("start.searchPlaceholder"),
@@ -1231,12 +1309,12 @@ function StartPage(props) {
     spellCheck: false,
     autoComplete: "off",
     onChange: (event) => setQuery(event.target.value)
-  }), needle !== "" && h3("button", {
+  }), needle !== "" && h4("button", {
     type: "submit",
     className: "dshss-tool",
     title: t("start.go"),
     "aria-label": t("start.go")
-  }, h3(IconGo, { size: 15 }))), h3("section", { className: "dshss-start-section" }, h3("h3", { className: "dshss-start-heading" }, t("start.openSection")), h3("div", { className: "dshss-start-cards" }, card({
+  }, h4(IconGo, { size: 15 }))), h4("section", { className: "dshss-start-section" }, h4("h3", { className: "dshss-start-heading" }, t("start.openSection")), h4("div", { className: "dshss-start-cards" }, card({
     key: "file",
     icon: IconFile,
     title: t("start.fileTitle"),
@@ -1246,7 +1324,7 @@ function StartPage(props) {
       setFileFailure(undefined);
       setFileOpen((open) => !open);
     }
-  }), fileOpen && h3("form", { className: "dshss-start-path", onSubmit: submitPath }, h3("input", {
+  }), fileOpen && h4("form", { className: "dshss-start-path", onSubmit: submitPath }, h4("input", {
     type: "text",
     value: filePath,
     placeholder: t("start.filePlaceholder"),
@@ -1258,7 +1336,7 @@ function StartPage(props) {
       setFilePath(event.target.value);
       setFileFailure(undefined);
     }
-  }), h3("button", { type: "submit", className: "dshss-start-open" }, t("start.openAction"))), fileOpen && h3("p", { className: fileFailure === undefined ? "dshss-start-hint" : "dshss-start-hint dshss-start-failure" }, fileFailure ?? t("start.fileHint")), card({
+  }), h4("button", { type: "submit", className: "dshss-start-open" }, t("start.openAction"))), fileOpen && h4("p", { className: fileFailure === undefined ? "dshss-start-hint" : "dshss-start-hint dshss-start-failure" }, fileFailure ?? t("start.fileHint")), card({
     key: "browser",
     icon: IconGlobe,
     title: t("start.browserTitle"),
@@ -1270,7 +1348,7 @@ function StartPage(props) {
     title: t("start.historyTitle"),
     description: t("start.historyDescription"),
     onOpen: onOpenHistory
-  }))), h3("section", { className: "dshss-start-section" }, h3("h3", { className: "dshss-start-heading" }, t("start.recentSection")), recentBody)));
+  }))), h4("section", { className: "dshss-start-section" }, h4("h3", { className: "dshss-start-heading" }, t("start.recentSection")), recentBody)));
 }
 
 // src/client/styles.js
@@ -1366,6 +1444,15 @@ html:has([data-dockkit-pointer]) .dshss-webview { pointer-events: none; }
 .dshss-start-tile:hover { border-color: var(--dsw-alias-border-l1, rgba(127,127,127,0.35)); background: var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,0.1)); }
 .dshss-start-tile:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); outline-offset: -2px; }
 .dshss-start-shot { display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 10; margin-bottom: 8px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,0.1)); }
+.dshss-start-favBox { display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; overflow: hidden; border: 0.5px solid var(--dsw-alias-border-l2, rgba(127,127,127,0.16)); border-radius: 14px; background: var(--dsw-alias-bg-layer-1, rgba(127,127,127,0.08)); }
+.dshss-start-favicon { width: 36px; height: 36px; object-fit: contain; border-radius: 8px; }
+.dshss-start-favLetter { font-size: 22px; font-weight: 600; line-height: 1; color: var(--dsw-alias-label-secondary); }
+.dshss-start-favBox { display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; overflow: hidden; border: 0.5px solid var(--dsw-alias-border-l2, rgba(127,127,127,0.16)); border-radius: 14px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); background: var(--dsw-alias-bg-layer-1, rgba(127,127,127,0.08)); }
+.dshss-start-favicon { width: 36px; height: 36px; object-fit: contain; border-radius: 8px; }
+.dshss-start-favLetter { font-size: 22px; font-weight: 600; line-height: 1; color: var(--dsw-alias-label-secondary); }
+.dshss-start-favBox { display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; overflow: hidden; border: 0.5px solid var(--dsw-alias-border-l2, rgba(127,127,127,0.16)); border-radius: 14px; background: var(--dsw-alias-bg-layer-1, rgba(127,127,127,0.08)); }
+.dshss-start-favicon { width: 36px; height: 36px; object-fit: contain; border-radius: 8px; }
+.dshss-start-favLetter { font-size: 22px; font-weight: 600; line-height: 1; color: var(--dsw-alias-label-secondary); }
 .dshss-start-tileTitle { padding: 0 10px; font-size: 12.5px; font-weight: 500; color: var(--dsw-alias-label-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dshss-start-tileUrl { padding: 0 10px; font-size: 11px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dshss-start-empty { padding: 18px 10px; font-size: 12px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); }
@@ -1444,18 +1531,18 @@ html:has([data-dockkit-pointer]) .dshss-webview { pointer-events: none; }
 `;
 
 // src/client/browser/BrowserBody.js
-var h4 = React4.createElement;
+var h5 = React5.createElement;
 function BrowserBody(props) {
   const tabInfo = props.useTabInfo();
   const tab = tabInfo.tab;
   const t = typeof props.t === "function" ? props.t : (key) => key;
   const sessionId = props.sessionId;
   const initialUrl = tab.navigation && tab.navigation.params && typeof tab.navigation.params.url === "string" ? tab.navigation.params.url : undefined;
-  const tabRef = React4.useRef(tab);
+  const tabRef = React5.useRef(tab);
   tabRef.current = tab;
-  const propsRef = React4.useRef(props);
+  const propsRef = React5.useRef(props);
   propsRef.current = props;
-  const [session] = React4.useState(() => createBrowserSession({
+  const [session] = React5.useState(() => createBrowserSession({
     tabId: tab.id,
     sessionId,
     initialUrl,
@@ -1467,16 +1554,16 @@ function BrowserBody(props) {
     },
     onTitle: (title) => setTabTitle(sessionId, tab.id, title)
   }));
-  const [state, setState] = React4.useState(() => session.getState());
-  const [historyOpen, setHistoryOpen] = React4.useState(false);
-  const containerRef = React4.useRef(null);
-  const addressRef = React4.useRef(null);
+  const [state, setState] = React5.useState(() => session.getState());
+  const [historyOpen, setHistoryOpen] = React5.useState(false);
+  const containerRef = React5.useRef(null);
+  const addressRef = React5.useRef(null);
   const currentUrl = state.entries[state.index] ? state.entries[state.index].url : "";
-  const [draft, setDraft] = React4.useState(() => {
+  const [draft, setDraft] = React5.useState(() => {
     const initial = session.getState();
     return initial.entries[initial.index] ? initial.entries[initial.index].url : "";
   });
-  React4.useEffect(() => {
+  React5.useEffect(() => {
     const unsubscribe = session.subscribe(setState);
     setState(session.getState());
     const el = containerRef.current;
@@ -1487,43 +1574,43 @@ function BrowserBody(props) {
       session.dispose();
     };
   }, [session]);
-  React4.useEffect(() => {
+  React5.useEffect(() => {
     setDraft(currentUrl);
   }, [state.addressRevision]);
-  React4.useEffect(() => {
+  React5.useEffect(() => {
     setTabTitle(sessionId, tab.id, state.title);
   }, [state.title, sessionId, tab.id]);
   const canBack = state.index > 0;
   const canForward = state.index < state.entries.length - 1;
   const errorText = state.error === undefined ? undefined : state.error.code !== undefined ? t("browser.loadFailedDetail", { code: String(state.error.code), description: String(state.error.description ?? "") }) : t("browser.loadFailed");
-  const root = h4("div", { className: "dshss-root", "data-sidebar-suite": "browser" }, h4("style", null, CSS), h4("form", {
+  const root = h5("div", { className: "dshss-root", "data-sidebar-suite": "browser" }, h5("style", null, CSS), h5("form", {
     className: "dshss-toolbar",
     onSubmit: (event) => {
       event.preventDefault();
       session.loadInput(draft);
     }
-  }, h4("button", {
+  }, h5("button", {
     type: "button",
     className: "dshss-tool",
     title: t("browser.back"),
     "aria-label": t("browser.back"),
     disabled: !canBack,
     onClick: () => session.back()
-  }, h4(IconBack, { size: 16 })), h4("button", {
+  }, h5(IconBack, { size: 16 })), h5("button", {
     type: "button",
     className: "dshss-tool",
     title: t("browser.forward"),
     "aria-label": t("browser.forward"),
     disabled: !canForward,
     onClick: () => session.forward()
-  }, h4(IconForward, { size: 16 })), h4("button", {
+  }, h5(IconForward, { size: 16 })), h5("button", {
     type: "button",
     className: "dshss-tool",
     title: t("browser.reload"),
     "aria-label": t("browser.reload"),
     disabled: currentUrl === "",
     onClick: () => session.reload()
-  }, h4(IconReload, { size: 16 })), h4("div", { className: "dshss-addressBox" }, h4("input", {
+  }, h5(IconReload, { size: 16 })), h5("div", { className: "dshss-addressBox" }, h5("input", {
     ref: addressRef,
     className: "dshss-address",
     type: "text",
@@ -1533,19 +1620,19 @@ function BrowserBody(props) {
     spellCheck: false,
     autoComplete: "off",
     onChange: (event) => setDraft(event.target.value)
-  }), h4("button", {
+  }), h5("button", {
     type: "submit",
     className: "dshss-tool",
     title: t("browser.go"),
     "aria-label": t("browser.go")
-  }, h4(IconGo, { size: 16 }))), h4("button", {
+  }, h5(IconGo, { size: 16 }))), h5("button", {
     type: "button",
     className: "dshss-tool",
     title: t("browser.history"),
     "aria-label": t("browser.history"),
     "aria-pressed": historyOpen,
     onClick: () => setHistoryOpen((open) => !open)
-  }, h4(IconHistory, { size: 16 })), h4("button", {
+  }, h5(IconHistory, { size: 16 })), h5("button", {
     type: "button",
     className: "dshss-tool",
     title: t("browser.external"),
@@ -1556,7 +1643,7 @@ function BrowserBody(props) {
         window.open(currentUrl, "_blank", "noopener,noreferrer");
       } catch {}
     }
-  }, h4(IconExternal, { size: 16 }))), state.addressFailure !== undefined && h4("div", { className: "dshss-banner", role: "alert" }, t(`browser.error.${state.addressFailure}`)), errorText !== undefined && h4("div", { className: "dshss-banner", role: "status" }, errorText), state.addressUnknown && h4("div", { className: "dshss-banner dshss-banner-info", role: "status" }, t("browser.addressChanged")), h4("div", { className: "dshss-content" }, h4("div", { className: "dshss-viewport", ref: containerRef }), currentUrl === "" && !state.loading && h4(StartPage, {
+  }, h5(IconExternal, { size: 16 }))), state.addressFailure !== undefined && h5("div", { className: "dshss-banner", role: "alert" }, t(`browser.error.${state.addressFailure}`)), errorText !== undefined && h5("div", { className: "dshss-banner", role: "status" }, errorText), state.addressUnknown && h5("div", { className: "dshss-banner dshss-banner-info", role: "status" }, t("browser.addressChanged")), h5("div", { className: "dshss-content" }, h5("div", { className: "dshss-viewport", ref: containerRef }), currentUrl === "" && !state.loading && h5(StartPage, {
     t,
     sessionId,
     session,
@@ -1575,7 +1662,7 @@ function BrowserBody(props) {
     onOpenResource: (address) => {
       tabRef.current.actions.openResource(address, { revealIfOpened: true });
     }
-  }), currentUrl !== "" && state.loading && h4("div", { className: "dshss-placeholder" }, t("browser.loading"))), historyOpen && h4(HistoryDrawer, {
+  }), currentUrl !== "" && state.loading && h5("div", { className: "dshss-placeholder" }, t("browser.loading"))), historyOpen && h5(HistoryDrawer, {
     t,
     onClose: () => setHistoryOpen(false),
     onPick: (url) => {
@@ -1593,12 +1680,12 @@ function BrowserBody(props) {
 }
 
 // src/client/browser/BrowserTitle.js
-var React5 = __toESM(require("react"), 1);
-var h5 = React5.createElement;
+var React6 = __toESM(require("react"), 1);
+var h6 = React6.createElement;
 function useLiveTitle(sessionId, tabId) {
-  const subscribe = React5.useCallback((listener) => subscribeTitles(listener), []);
-  const getSnapshot = React5.useCallback(() => getTabTitle(sessionId, tabId), [sessionId, tabId]);
-  return React5.useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const subscribe = React6.useCallback((listener) => subscribeTitles(listener), []);
+  const getSnapshot = React6.useCallback(() => getTabTitle(sessionId, tabId), [sessionId, tabId]);
+  return React6.useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 function BrowserTitle(props) {
   const tabInfo = props.useTabInfo();
@@ -1606,24 +1693,24 @@ function BrowserTitle(props) {
   const t = typeof props.t === "function" ? props.t : (key) => key;
   const live = useLiveTitle(props.sessionId, tab.id);
   const title = live || tab.title || t("browser.tabTitle");
-  return h5("span", { className: "dshss-title" }, h5("style", null, ".dshss-title{display:inline-flex;align-items:center;gap:5px;min-width:0}.dshss-title-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"), h5(IconGlobe, { size: 14 }), h5("span", { className: "dshss-title-text" }, title));
+  return h6("span", { className: "dshss-title" }, h6("style", null, ".dshss-title{display:inline-flex;align-items:center;gap:5px;min-width:0}.dshss-title-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"), h6(IconGlobe, { size: 14 }), h6("span", { className: "dshss-title-text" }, title));
 }
 
 // src/client/history/HistoryPage.js
-var React6 = __toESM(require("react"), 1);
-var h6 = React6.createElement;
+var React7 = __toESM(require("react"), 1);
+var h7 = React7.createElement;
 var SEARCH_DELAY = 250;
 function HistoryPage(props) {
   const t = typeof props.t === "function" ? props.t : (key) => key;
   const tabInfo = props.useTabInfo();
   const tab = tabInfo.tab;
-  const [entries, setEntries] = React6.useState([]);
-  const [status, setStatus] = React6.useState("loading");
-  const [total, setTotal] = React6.useState(0);
-  const [query, setQuery] = React6.useState("");
-  const [confirmClear, setConfirmClear] = React6.useState(false);
-  const [copiedId, setCopiedId] = React6.useState(undefined);
-  const load = React6.useCallback((text) => {
+  const [entries, setEntries] = React7.useState([]);
+  const [status, setStatus] = React7.useState("loading");
+  const [total, setTotal] = React7.useState(0);
+  const [query, setQuery] = React7.useState("");
+  const [confirmClear, setConfirmClear] = React7.useState(false);
+  const [copiedId, setCopiedId] = React7.useState(undefined);
+  const load = React7.useCallback((text) => {
     let alive = true;
     setStatus((previous) => previous === "ready" ? "refreshing" : "loading");
     fetchHistory(text).then((data) => {
@@ -1640,44 +1727,44 @@ function HistoryPage(props) {
       alive = false;
     };
   }, []);
-  React6.useEffect(() => {
+  React7.useEffect(() => {
     const timer = setTimeout(() => load(query), SEARCH_DELAY);
     return () => clearTimeout(timer);
   }, [query, load]);
-  React6.useEffect(() => {
+  React7.useEffect(() => {
     if (copiedId === undefined)
       return;
     const timer = setTimeout(() => setCopiedId(undefined), 1500);
     return () => clearTimeout(timer);
   }, [copiedId]);
-  React6.useEffect(() => {
+  React7.useEffect(() => {
     if (!confirmClear)
       return;
     const timer = setTimeout(() => setConfirmClear(false), 4000);
     return () => clearTimeout(timer);
   }, [confirmClear]);
-  const openUrl = React6.useCallback((url) => {
+  const openUrl = React7.useCallback((url) => {
     try {
       tab.actions.openTab(BROWSER_KIND, { params: { url }, revealIfOpened: true });
     } catch {}
   }, [tab]);
-  const copyUrl = React6.useCallback((entry) => {
+  const copyUrl = React7.useCallback((entry) => {
     const write = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(entry.url) : Promise.reject(new Error("clipboard"));
     write.then(() => setCopiedId(entry.id), () => setCopiedId(undefined));
   }, []);
-  const rows = entries.map((entry) => h6("li", { key: entry.id, className: "dshss-page-row" }, h6("button", { type: "button", className: "dshss-page-open", title: entry.url, onClick: () => openUrl(entry.url) }, h6("span", { className: "dshss-entry-title" }, entry.title || entry.url), h6("span", { className: "dshss-entry-url" }, entry.url), h6("span", { className: "dshss-entry-meta" }, formatRelative(entry.lastVisitedAt, t), entry.visitCount > 1 ? ` · ${t("history.visits", { count: String(entry.visitCount) })}` : "")), h6("div", { className: "dshss-page-actions" }, h6("button", {
+  const rows = entries.map((entry) => h7("li", { key: entry.id, className: "dshss-page-row" }, h7("button", { type: "button", className: "dshss-page-open", title: entry.url, onClick: () => openUrl(entry.url) }, h7("span", { className: "dshss-entry-title" }, entry.title || entry.url), h7("span", { className: "dshss-entry-url" }, entry.url), h7("span", { className: "dshss-entry-meta" }, formatRelative(entry.lastVisitedAt, t), entry.visitCount > 1 ? ` · ${t("history.visits", { count: String(entry.visitCount) })}` : "")), h7("div", { className: "dshss-page-actions" }, h7("button", {
     type: "button",
     className: "dshss-tool",
     title: t(copiedId === entry.id ? "history.copied" : "history.copyUrl"),
     "aria-label": t("history.copyUrl"),
     onClick: () => copyUrl(entry)
-  }, h6(IconGo, { size: 14 })), h6("button", {
+  }, h7(IconGo, { size: 14 })), h7("button", {
     type: "button",
     className: "dshss-tool",
     title: t("history.open"),
     "aria-label": t("history.open"),
     onClick: () => openUrl(entry.url)
-  }, h6(IconExternal, { size: 14 })), h6("button", {
+  }, h7(IconExternal, { size: 14 })), h7("button", {
     type: "button",
     className: "dshss-tool",
     title: t("history.remove"),
@@ -1688,24 +1775,24 @@ function HistoryPage(props) {
         setTotal((previous) => Math.max(0, previous - 1));
       }).catch(() => {});
     }
-  }, h6(IconTrash, { size: 14 })))));
+  }, h7(IconTrash, { size: 14 })))));
   let body;
   if (status === "loading" && entries.length === 0) {
-    body = h6("div", { className: "dshss-page-empty" }, "…");
+    body = h7("div", { className: "dshss-page-empty" }, "…");
   } else if (status === "error" && entries.length === 0) {
-    body = h6("div", { className: "dshss-page-empty" }, t("browser.historyError"));
+    body = h7("div", { className: "dshss-page-empty" }, t("browser.historyError"));
   } else if (entries.length === 0) {
-    body = h6("div", { className: "dshss-page-empty" }, query.trim() === "" ? t("browser.historyEmpty") : t("history.noResults"));
+    body = h7("div", { className: "dshss-page-empty" }, query.trim() === "" ? t("browser.historyEmpty") : t("history.noResults"));
   } else {
-    body = h6("ul", { className: "dshss-page-list" }, rows);
+    body = h7("ul", { className: "dshss-page-list" }, rows);
   }
-  return h6("div", { className: "dshss-page", "data-sidebar-suite": "history" }, h6("style", null, CSS), h6("div", { className: "dshss-page-head" }, h6(IconClock, { size: 14 }), h6("span", { className: "dshss-page-title" }, t("history.heading")), h6("span", { className: "dshss-entry-meta" }, t("history.count", { count: String(total) })), h6("span", { className: "dshss-spacer" }), h6("button", {
+  return h7("div", { className: "dshss-page", "data-sidebar-suite": "history" }, h7("style", null, CSS), h7("div", { className: "dshss-page-head" }, h7(IconClock, { size: 14 }), h7("span", { className: "dshss-page-title" }, t("history.heading")), h7("span", { className: "dshss-entry-meta" }, t("history.count", { count: String(total) })), h7("span", { className: "dshss-spacer" }), h7("button", {
     type: "button",
     className: "dshss-tool",
     title: t("browser.historyRefresh"),
     "aria-label": t("browser.historyRefresh"),
     onClick: () => load(query)
-  }, h6(IconRefresh, { size: 14 })), h6("button", {
+  }, h7(IconRefresh, { size: 14 })), h7("button", {
     type: "button",
     className: confirmClear ? "dshss-btn dshss-btn-danger" : "dshss-tool",
     title: t("history.clear"),
@@ -1722,7 +1809,7 @@ function HistoryPage(props) {
         setTotal(0);
       }).catch(() => setStatus("error"));
     }
-  }, confirmClear ? t("history.clearConfirm") : h6(IconTrash, { size: 14 }))), h6("div", { className: "dshss-page-search" }, h6(IconSearch, { size: 14 }), h6("input", {
+  }, confirmClear ? t("history.clearConfirm") : h7(IconTrash, { size: 14 }))), h7("div", { className: "dshss-page-search" }, h7(IconSearch, { size: 14 }), h7("input", {
     type: "search",
     value: query,
     placeholder: t("history.searchPlaceholder"),
@@ -1733,8 +1820,8 @@ function HistoryPage(props) {
 }
 
 // src/client/guide/GuideStart.js
-var React7 = __toESM(require("react"), 1);
-var h7 = React7.createElement;
+var React8 = __toESM(require("react"), 1);
+var h8 = React8.createElement;
 var RECENT_TILES2 = 6;
 function textOf(value) {
   if (typeof value === "function") {
@@ -1755,18 +1842,18 @@ function GuideStart(props) {
   const sessionId = props.sessionId;
   const tabInfo = typeof props.useTabInfo === "function" ? props.useTabInfo() : undefined;
   const tab = tabInfo?.tab;
-  const [entries, setEntries] = React7.useState(() => tabs ? tabs.guide() : []);
-  const [query, setQuery] = React7.useState("");
-  const [recent, setRecent] = React7.useState([]);
-  const [status, setStatus] = React7.useState("loading");
-  const [failure, setFailure] = React7.useState(undefined);
-  React7.useEffect(() => {
+  const [entries, setEntries] = React8.useState(() => tabs ? tabs.guide() : []);
+  const [query, setQuery] = React8.useState("");
+  const [recent, setRecent] = React8.useState([]);
+  const [status, setStatus] = React8.useState("loading");
+  const [failure, setFailure] = React8.useState(undefined);
+  React8.useEffect(() => {
     if (!tabs)
       return;
     setEntries(tabs.guide());
     return tabs.subscribe(() => setEntries(tabs.guide()));
   }, [tabs]);
-  React7.useEffect(() => {
+  React8.useEffect(() => {
     let alive = true;
     fetchHistory().then((data) => {
       if (!alive)
@@ -1782,7 +1869,7 @@ function GuideStart(props) {
     };
   }, []);
   const needle = query.trim().toLowerCase();
-  const kinds = React7.useMemo(() => {
+  const kinds = React8.useMemo(() => {
     const sorted = [...entries].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
     if (needle === "")
       return sorted;
@@ -1844,34 +1931,34 @@ function GuideStart(props) {
     const title = textOf(entry.title);
     const description = textOf(entry.description);
     const Icon = typeof entry.icon === "function" ? entry.icon : IconGlobe;
-    return h7("button", {
+    return h8("button", {
       key: `${entry.providerId ?? ""}:${entry.kind}:${entry.id ?? ""}`,
       type: "button",
       className: "dshss-guide-card",
       title,
       onClick: () => openKind(entry.kind)
-    }, h7("span", { className: "dshss-guide-cardIcon" }, h7(Icon, { size: 18 })), h7("span", { className: "dshss-guide-cardText" }, h7("span", { className: "dshss-guide-cardTitle" }, title), description !== "" && h7("span", { className: "dshss-guide-cardDesc" }, description)));
+    }, h8("span", { className: "dshss-guide-cardIcon" }, h8(Icon, { size: 18 })), h8("span", { className: "dshss-guide-cardText" }, h8("span", { className: "dshss-guide-cardTitle" }, title), description !== "" && h8("span", { className: "dshss-guide-cardDesc" }, description)));
   };
   let pagesBody;
   if (status === "loading" && recent.length === 0) {
-    pagesBody = h7("div", { className: "dshss-start-empty" }, "…");
+    pagesBody = h8("div", { className: "dshss-start-empty" }, "…");
   } else if (status === "error" && recent.length === 0) {
-    pagesBody = h7("div", { className: "dshss-start-empty" }, t("browser.historyError"));
+    pagesBody = h8("div", { className: "dshss-start-empty" }, t("browser.historyError"));
   } else if (pages.length === 0) {
-    pagesBody = h7("div", { className: "dshss-start-empty" }, needle === "" ? t("start.recentEmpty") : t("history.noResults"));
+    pagesBody = h8("div", { className: "dshss-start-empty" }, needle === "" ? t("start.recentEmpty") : t("history.noResults"));
   } else {
-    pagesBody = h7("div", { className: "dshss-start-tiles" }, pages.map((entry) => {
+    pagesBody = h8("div", { className: "dshss-start-tiles" }, pages.map((entry) => {
       const titled = Boolean(entry.title) && entry.title !== entry.url;
-      return h7("button", {
+      return h8("button", {
         key: entry.id,
         type: "button",
         className: "dshss-start-tile",
         title: entry.url,
         onClick: () => openUrl(entry.url)
-      }, h7("span", { className: "dshss-start-shot" }, h7(IconGlobe, { size: 32 })), h7("span", { className: "dshss-start-tileTitle" }, entry.title || entry.url), titled ? h7("span", { className: "dshss-start-tileUrl" }, entry.url) : null);
+      }, h8(TilePreview, { key: entry.url, url: entry.url, favicon: entry.favicon }), h8("span", { className: "dshss-start-tileTitle" }, entry.title || entry.url), titled ? h8("span", { className: "dshss-start-tileUrl" }, entry.url) : null);
     }));
   }
-  return h7("div", { className: "dshss-start dshss-guide", "data-sidebar-suite": "guide" }, h7("style", null, CSS), h7("div", { className: "dshss-start-inner" }, h7("form", { className: "dshss-start-search", onSubmit: submit, role: "search" }, h7(IconSearch, { size: 16 }), h7("input", {
+  return h8("div", { className: "dshss-start dshss-guide", "data-sidebar-suite": "guide" }, h8("style", null, CSS), h8("div", { className: "dshss-start-inner" }, h8("form", { className: "dshss-start-search", onSubmit: submit, role: "search" }, h8(IconSearch, { size: 16 }), h8("input", {
     type: "text",
     value: query,
     placeholder: t("guide.searchPlaceholder"),
@@ -1882,16 +1969,16 @@ function GuideStart(props) {
       setQuery(event.target.value);
       setFailure(undefined);
     }
-  }), needle !== "" && h7("button", {
+  }), needle !== "" && h8("button", {
     type: "submit",
     className: "dshss-tool",
     title: t("start.go"),
     "aria-label": t("start.go")
-  }, h7(IconGo, { size: 15 }))), h7("p", { className: failure === undefined ? "dshss-guide-hint" : "dshss-guide-hint dshss-guide-failure" }, failure ?? t("guide.hint")), kinds.length === 0 ? h7("div", { className: "dshss-start-empty" }, t("guide.entriesEmpty")) : h7("div", { className: "dshss-guide-grid" }, kinds.map(card)), h7("section", { className: "dshss-start-section" }, h7("h3", { className: "dshss-start-heading" }, t("start.recentSection")), pagesBody)));
+  }, h8(IconGo, { size: 15 }))), h8("p", { className: failure === undefined ? "dshss-guide-hint" : "dshss-guide-hint dshss-guide-failure" }, failure ?? t("guide.hint")), kinds.length === 0 ? h8("div", { className: "dshss-start-empty" }, t("guide.entriesEmpty")) : h8("div", { className: "dshss-guide-grid" }, kinds.map(card)), h8("section", { className: "dshss-start-section" }, h8("h3", { className: "dshss-start-heading" }, t("start.recentSection")), pagesBody)));
 }
 
 // src/client/markdown/MarkdownOutlineBody.js
-var React9 = __toESM(require("react"), 1);
+var React10 = __toESM(require("react"), 1);
 
 // src/shared/markdown.js
 var FRONTMATTER_RE = /^\uFEFF?---[ \t]*\r?\n(?:([\s\S]*?)\r?\n)??(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/u;
@@ -2374,51 +2461,51 @@ function markdownImageUrl(base, documentPath, destination) {
 }
 
 // src/client/markdown/render.js
-var React8 = __toESM(require("react"), 1);
-var h8 = React8.createElement;
+var React9 = __toESM(require("react"), 1);
+var h9 = React9.createElement;
 function FrontmatterBox({ source }) {
-  return h8("div", { className: "dshss-md-frontmatter" }, h8("pre", null, source));
+  return h9("div", { className: "dshss-md-frontmatter" }, h9("pre", null, source));
 }
 function CodeBlock({ lang, value, wrap, labels }) {
-  const [copied, setCopied] = React8.useState(false);
-  React8.useEffect(() => {
+  const [copied, setCopied] = React9.useState(false);
+  React9.useEffect(() => {
     if (!copied)
       return;
     const timer = setTimeout(() => setCopied(false), 1500);
     return () => clearTimeout(timer);
   }, [copied]);
-  return h8("div", { className: "dshss-md-code" }, h8("div", { className: "dshss-md-codeBar" }, h8("span", { className: "dshss-md-lang" }, lang || "text"), h8("button", {
+  return h9("div", { className: "dshss-md-code" }, h9("div", { className: "dshss-md-codeBar" }, h9("span", { className: "dshss-md-lang" }, lang || "text"), h9("button", {
     type: "button",
     className: "dshss-md-copy",
     onClick: () => {
       const write = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(value) : Promise.reject(new Error("clipboard"));
       write.then(() => setCopied(true), () => setCopied(false));
     }
-  }, copied ? labels("markdown.copied") : labels("markdown.copy"))), h8("pre", { className: wrap ? "dshss-md-pre dshss-md-pre-wrap" : "dshss-md-pre" }, h8("code", null, value)));
+  }, copied ? labels("markdown.copied") : labels("markdown.copy"))), h9("pre", { className: wrap ? "dshss-md-pre dshss-md-pre-wrap" : "dshss-md-pre" }, h9("code", null, value)));
 }
 function inline(nodes, imageUrl) {
   return nodes.map((node, index) => {
     const key = `i${index}`;
     switch (node.type) {
       case "code":
-        return h8("code", { key, className: "dshss-md-ic" }, node.value);
+        return h9("code", { key, className: "dshss-md-ic" }, node.value);
       case "strong":
-        return h8("strong", { key }, inline(node.children, imageUrl));
+        return h9("strong", { key }, inline(node.children, imageUrl));
       case "em":
-        return h8("em", { key }, inline(node.children, imageUrl));
+        return h9("em", { key }, inline(node.children, imageUrl));
       case "del":
-        return h8("del", { key }, inline(node.children, imageUrl));
+        return h9("del", { key }, inline(node.children, imageUrl));
       case "link":
-        return h8("a", { key, href: node.href, target: "_blank", rel: "noreferrer noopener" }, inline(node.children, imageUrl));
+        return h9("a", { key, href: node.href, target: "_blank", rel: "noreferrer noopener" }, inline(node.children, imageUrl));
       case "image": {
         const resolved = imageUrl(String(node.src));
         if (resolved === undefined) {
-          return h8("a", { key, href: String(node.src), target: "_blank", rel: "noreferrer noopener", className: "dshss-md-imgLink" }, node.alt || String(node.src));
+          return h9("a", { key, href: String(node.src), target: "_blank", rel: "noreferrer noopener", className: "dshss-md-imgLink" }, node.alt || String(node.src));
         }
-        return h8("img", { key, src: resolved, alt: node.alt, loading: "lazy", className: "dshss-md-img" });
+        return h9("img", { key, src: resolved, alt: node.alt, loading: "lazy", className: "dshss-md-img" });
       }
       case "break":
-        return h8("br", { key });
+        return h9("br", { key });
       default:
         return node.value;
     }
@@ -2431,7 +2518,7 @@ function renderBlocks(blocks, options) {
     switch (block.type) {
       case "heading": {
         const active = activeId !== undefined && activeId === block.id;
-        return h8(`h${block.depth}`, {
+        return h9(`h${block.depth}`, {
           key,
           id: block.id,
           className: active ? "dshss-md-heading dshss-md-heading-active" : "dshss-md-heading"
@@ -2440,22 +2527,22 @@ function renderBlocks(blocks, options) {
       case "paragraph": {
         const children = inline(block.children, imageUrl);
         if (block.task === true || block.task === false) {
-          return h8("p", { key, className: "dshss-md-task" }, h8("span", { className: block.task ? "dshss-md-box dshss-md-box-on" : "dshss-md-box", "aria-hidden": "true" }, block.task ? "✓" : ""), children);
+          return h9("p", { key, className: "dshss-md-task" }, h9("span", { className: block.task ? "dshss-md-box dshss-md-box-on" : "dshss-md-box", "aria-hidden": "true" }, block.task ? "✓" : ""), children);
         }
-        return h8("p", { key }, children);
+        return h9("p", { key }, children);
       }
       case "code":
-        return h8(CodeBlock, { key, lang: block.lang, value: block.value, wrap, labels });
+        return h9(CodeBlock, { key, lang: block.lang, value: block.value, wrap, labels });
       case "list": {
-        const items = block.items.map((item, itemIndex) => h8("li", { key: `li${itemIndex}` }, renderBlocks(item.children, options)));
-        return h8(block.ordered ? "ol" : "ul", { key, start: block.ordered && block.start !== 1 ? block.start : undefined }, items);
+        const items = block.items.map((item, itemIndex) => h9("li", { key: `li${itemIndex}` }, renderBlocks(item.children, options)));
+        return h9(block.ordered ? "ol" : "ul", { key, start: block.ordered && block.start !== 1 ? block.start : undefined }, items);
       }
       case "blockquote":
-        return h8("blockquote", { key }, renderBlocks(block.children, options));
+        return h9("blockquote", { key }, renderBlocks(block.children, options));
       case "hr":
-        return h8("hr", { key });
+        return h9("hr", { key });
       case "table":
-        return h8("div", { key, className: "dshss-md-tableWrap" }, h8("table", null, h8("thead", null, h8("tr", null, block.header.map((cell, cellIndex) => h8("th", { key: `h${cellIndex}`, style: block.align[cellIndex] === undefined ? undefined : { textAlign: block.align[cellIndex] } }, inline(cell, imageUrl))))), h8("tbody", null, block.rows.map((row, rowIndex) => h8("tr", { key: `r${rowIndex}` }, row.map((cell, cellIndex) => h8("td", { key: `c${cellIndex}`, style: block.align[cellIndex] === undefined ? undefined : { textAlign: block.align[cellIndex] } }, inline(cell, imageUrl))))))));
+        return h9("div", { key, className: "dshss-md-tableWrap" }, h9("table", null, h9("thead", null, h9("tr", null, block.header.map((cell, cellIndex) => h9("th", { key: `h${cellIndex}`, style: block.align[cellIndex] === undefined ? undefined : { textAlign: block.align[cellIndex] } }, inline(cell, imageUrl))))), h9("tbody", null, block.rows.map((row, rowIndex) => h9("tr", { key: `r${rowIndex}` }, row.map((cell, cellIndex) => h9("td", { key: `c${cellIndex}`, style: block.align[cellIndex] === undefined ? undefined : { textAlign: block.align[cellIndex] } }, inline(cell, imageUrl))))))));
       default:
         return null;
     }
@@ -2490,13 +2577,13 @@ function buildTree(headings) {
 }
 function OutlineNode({ node, activeId, onJump }) {
   const heading = node.heading;
-  return React9.createElement("li", { className: "dshss-md-railItem" }, React9.createElement("button", {
+  return React10.createElement("li", { className: "dshss-md-railItem" }, React10.createElement("button", {
     type: "button",
     className: activeId === heading.id ? "dshss-md-railLink dshss-md-railLink-active" : "dshss-md-railLink",
     style: { paddingLeft: `${8 + Math.max(0, heading.depth - 1) * 12}px` },
     title: heading.text,
     onClick: () => onJump(heading.id)
-  }, heading.text), node.children.length === 0 ? null : React9.createElement("ul", { className: "dshss-md-railList" }, node.children.map((child) => React9.createElement(OutlineNode, {
+  }, heading.text), node.children.length === 0 ? null : React10.createElement("ul", { className: "dshss-md-railList" }, node.children.map((child) => React10.createElement(OutlineNode, {
     key: child.heading.id,
     node: child,
     activeId,
@@ -2505,18 +2592,18 @@ function OutlineNode({ node, activeId, onJump }) {
 }
 function MarkdownOutlineBody(props) {
   const t = props.t;
-  const [open, setOpen] = React9.useState(readOutlineOpen);
-  const [activeId, setActiveId] = React9.useState(undefined);
-  const [narrow, setNarrow] = React9.useState(false);
-  const scrollRef = React9.useRef(null);
+  const [open, setOpen] = React10.useState(readOutlineOpen);
+  const [activeId, setActiveId] = React10.useState(undefined);
+  const [narrow, setNarrow] = React10.useState(false);
+  const scrollRef = React10.useRef(null);
   const content = props.content;
   const text = content !== undefined && content.kind === "text" ? content.text : "";
-  const parsed = React9.useMemo(() => parseMarkdown(text), [text]);
+  const parsed = React10.useMemo(() => parseMarkdown(text), [text]);
   const resource = props.useResource === undefined ? undefined : props.useResource(props.resourceAddress);
   const absolutePath = resource === undefined || resource.value === undefined ? undefined : resource.value.absolutePath;
-  const imageUrl = React9.useCallback((destination) => markdownImageUrl(document.baseURI, absolutePath, destination), [absolutePath]);
-  const labels = React9.useCallback((key) => t === undefined ? key : t(key), [t]);
-  React9.useEffect(() => {
+  const imageUrl = React10.useCallback((destination) => markdownImageUrl(document.baseURI, absolutePath, destination), [absolutePath]);
+  const labels = React10.useCallback((key) => t === undefined ? key : t(key), [t]);
+  React10.useEffect(() => {
     const host = scrollRef.current;
     if (host === null || typeof ResizeObserver === "undefined")
       return;
@@ -2527,7 +2614,7 @@ function MarkdownOutlineBody(props) {
     observer.observe(host);
     return () => observer.disconnect();
   }, []);
-  React9.useEffect(() => {
+  React10.useEffect(() => {
     const host = scrollRef.current;
     if (host === null || parsed.headings.length === 0) {
       setActiveId(undefined);
@@ -2547,7 +2634,7 @@ function MarkdownOutlineBody(props) {
       observer.observe(element);
     return () => observer.disconnect();
   }, [parsed, props.scrollportRef]);
-  const jump = React9.useCallback((id) => {
+  const jump = React10.useCallback((id) => {
     const host = scrollRef.current;
     if (host === null)
       return;
@@ -2565,7 +2652,7 @@ function MarkdownOutlineBody(props) {
     open ? "" : "dshss-md-shell-closed",
     narrow ? "dshss-md-shell-narrow" : ""
   ].filter(Boolean).join(" ");
-  return React9.createElement("div", { className: "dshss-md-host", ref: scrollRef }, React9.createElement("style", null, CSS), React9.createElement("div", { className: shellClass }, React9.createElement("nav", { className: "dshss-md-rail", "aria-label": labels("markdown.outline") }, React9.createElement("div", { className: "dshss-md-railHead" }, React9.createElement("button", {
+  return React10.createElement("div", { className: "dshss-md-host", ref: scrollRef }, React10.createElement("style", null, CSS), React10.createElement("div", { className: shellClass }, React10.createElement("nav", { className: "dshss-md-rail", "aria-label": labels("markdown.outline") }, React10.createElement("div", { className: "dshss-md-railHead" }, React10.createElement("button", {
     type: "button",
     className: "dshss-md-railToggle",
     "aria-expanded": open,
@@ -2575,12 +2662,12 @@ function MarkdownOutlineBody(props) {
       setOpen(next);
       writeOutlineOpen(next);
     }
-  }, React9.createElement("span", null, labels("markdown.outline")), React9.createElement("span", { className: "dshss-md-railCount" }, String(parsed.headings.length)))), open && tree.length === 0 ? React9.createElement("p", { className: "dshss-md-railEmpty" }, labels("markdown.noHeadings")) : null, open && tree.length > 0 ? React9.createElement("ul", { className: "dshss-md-railList dshss-md-railRoot" }, tree.map((node) => React9.createElement(OutlineNode, {
+  }, React10.createElement("span", null, labels("markdown.outline")), React10.createElement("span", { className: "dshss-md-railCount" }, String(parsed.headings.length)))), open && tree.length === 0 ? React10.createElement("p", { className: "dshss-md-railEmpty" }, labels("markdown.noHeadings")) : null, open && tree.length > 0 ? React10.createElement("ul", { className: "dshss-md-railList dshss-md-railRoot" }, tree.map((node) => React10.createElement(OutlineNode, {
     key: node.heading.id,
     node,
     activeId,
     onJump: jump
-  }))) : null), React9.createElement("article", { className: props.wrap === true ? "dshss-md-body dshss-md-body-wrap" : "dshss-md-body" }, parsed.frontmatter === undefined ? null : React9.createElement(FrontmatterBox, { source: parsed.frontmatter }), renderBlocks(parsed.blocks, { labels, wrap: props.wrap === true, imageUrl, activeId }))));
+  }))) : null), React10.createElement("article", { className: props.wrap === true ? "dshss-md-body dshss-md-body-wrap" : "dshss-md-body" }, parsed.frontmatter === undefined ? null : React10.createElement(FrontmatterBox, { source: parsed.frontmatter }), renderBlocks(parsed.blocks, { labels, wrap: props.wrap === true, imageUrl, activeId }))));
 }
 
 // src/client/index.js

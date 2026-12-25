@@ -7,7 +7,7 @@
  */
 import { parseBrowserAddress, titleFromUrl } from '../../shared/url.js';
 import { BROWSER_STORAGE_PREFIX } from '../constants.js';
-import { recordVisit } from './historyClient.js';
+import { recordVisit, recordFavicon } from './historyClient.js';
 
 /** Maximum entries kept per tab stack. */
 const MAX_STACK = 100;
@@ -182,6 +182,7 @@ export function createBrowserSession(options) {
   /** How long a repeat of the same address is treated as the same visit rather than a new one. */
   const RECORD_REPEAT_MS = 5000;
   let lastRecorded = { url: '', at: 0 };
+  let lastFavicon = { url: '', favicon: '' };
 
   function record(url, title) {
     const now = Date.now();
@@ -191,6 +192,21 @@ export function createBrowserSession(options) {
     lastRecorded = { url, at: now };
     try {
       void recordVisit({ url, title, sessionId }).catch(() => {});
+    } catch {
+      // Recording is best-effort; navigation never depends on it.
+    }
+  }
+
+  /**
+   * Attach the page's favicon to its history entry, once per page and icon.
+   * @param {string} url - committed page address.
+   * @param {string} favicon - favicon URL the webview reported.
+   */
+  function recordIcon(url, favicon) {
+    if (url === lastFavicon.url && favicon === lastFavicon.favicon) return;
+    lastFavicon = { url, favicon };
+    try {
+      void recordFavicon({ url, favicon }).catch(() => {});
     } catch {
       // Recording is best-effort; navigation never depends on it.
     }
@@ -391,6 +407,14 @@ export function createBrowserSession(options) {
     });
     el.addEventListener('page-title-updated', () => {
       if (guest === el) observe(true);
+    });
+    el.addEventListener('page-favicon-updated', (event) => {
+      if (guest !== el) return;
+      const favicons = Array.isArray(event?.favicons) ? event.favicons : [];
+      const icon = favicons.find((candidate) => typeof candidate === 'string' && /^https?:\/\//i.test(candidate));
+      const pageUrl = state.entries[state.index]?.url;
+      if (icon === undefined || pageUrl === undefined) return;
+      recordIcon(pageUrl, icon);
     });
     el.addEventListener('did-fail-load', (event) => {
       if (guest !== el || event.isMainFrame === false || event.errorCode === -3) return;

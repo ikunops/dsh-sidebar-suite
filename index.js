@@ -26,6 +26,9 @@ export const MAX_URL_LENGTH = 16 * 1024;
 /** Upper bound on a stored page title length. */
 export const MAX_TITLE_LENGTH = 500;
 
+/** Upper bound on a stored favicon URL length. */
+export const MAX_FAVICON_LENGTH = 2048;
+
 /** Upper bound on an accepted JSON request body. */
 export const MAX_BODY_BYTES = 64 * 1024;
 
@@ -33,6 +36,7 @@ export const MAX_BODY_BYTES = 64 * 1024;
 const ROUTES = new Map([
   ['GET /history', 'list'],
   ['POST /history/visit', 'visit'],
+  ['POST /history/favicon', 'favicon'],
   ['POST /history/remove', 'remove'],
   ['POST /history/clear', 'clear'],
 ]);
@@ -67,6 +71,27 @@ export function normalizeTitle(raw) {
   // eslint-disable-next-line no-control-regex
   const cleaned = raw.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
   return cleaned.slice(0, MAX_TITLE_LENGTH);
+}
+
+/**
+ * Normalize a favicon address for storage: only http(s) URLs are kept, so the
+ * history file never carries scriptable schemes.
+ * @param {unknown} raw - candidate favicon URL.
+ * @returns {string | undefined} cleaned favicon URL, or undefined when unacceptable.
+ */
+export function normalizeFavicon(raw) {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (trimmed === '' || trimmed.length > MAX_FAVICON_LENGTH) return undefined;
+  let url;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    return undefined;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return undefined;
+  if (url.username !== '' || url.password !== '') return undefined;
+  return url.href;
 }
 
 /**
@@ -115,6 +140,7 @@ export function createHistoryStore(file) {
               id: typeof item?.id === 'string' && item.id !== '' ? item.id : randomUUID(),
               url: normalizeUrl(item?.url),
               title: normalizeTitle(item?.title),
+              favicon: normalizeFavicon(item?.favicon),
               firstVisitedAt: timestamp(item?.firstVisitedAt, Date.now()),
               lastVisitedAt: timestamp(item?.lastVisitedAt, timestamp(item?.firstVisitedAt, Date.now())),
               visitCount: typeof item?.visitCount === 'number' && item.visitCount > 0 ? Math.floor(item.visitCount) : 1,
@@ -206,6 +232,22 @@ export function createHistoryStore(file) {
       if (removed) await persist();
       return { ok: true, removed };
     },
+    /**
+     * Attach a favicon to the entry for an address. Update-only: the visit that
+     * created the entry always precedes the page's favicon event, so a miss
+     * simply means nothing to update.
+     */
+    async favicon({ url, favicon } = {}) {
+      await load();
+      const href = normalizeUrl(url);
+      const icon = normalizeFavicon(favicon);
+      if (href === undefined || icon === undefined) return { ok: false, error: 'invalid-input' };
+      const entry = entries.find((item) => item.url === href);
+      if (entry === undefined || entry.favicon === icon) return { ok: true, updated: false };
+      entry.favicon = icon;
+      await persist();
+      return { ok: true, updated: true };
+    },
     async clear() {
       await load();
       entries = [];
@@ -292,6 +334,11 @@ export function createHandler(store) {
       const input = body.value && typeof body.value === 'object' ? body.value : {};
       if (action === 'visit') {
         const result = await store.visit(input);
+        sendJson(res, result.ok ? 200 : 400, result);
+        return;
+      }
+      if (action === 'favicon') {
+        const result = await store.favicon(input);
         sendJson(res, result.ok ? 200 : 400, result);
         return;
       }

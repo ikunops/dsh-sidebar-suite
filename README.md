@@ -19,6 +19,8 @@ DSH（DeepSeek Harness）右侧栏增强套件，作为一个外部插件包安�
 
 历史记录存在 `$DSH_HOME/sidebar-suite/browser-history.json`（默认 `~/.dsh/sidebar-suite/browser-history.json`），由 Host 半写入，因此与使用哪个浏览器窗口无关。
 
+最近打开的磁贴会尽量显示每个页面的站点图标（favicon）：桌面端浏览器加载页面时把 favicon 随历史一并记录，已记录的条目之后直接显示；没记录到的 http(s) 页面回退到 `<域名>/favicon.ico`；再不行就显示域名首字母或文件标记，图标加载失败也会自动换成字母，不会出现裂图。
+
 ## 边界
 
 - 目录视图自带一个精简渲染器：支持标题、段落、列表与任务项、表格、引用、代码块、分隔线、行内格式、图片、Frontmatter；**不支持**数学公式、代码高亮、脚注。

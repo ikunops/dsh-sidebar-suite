@@ -11,6 +11,7 @@ import * as React from 'react';
 import { fetchHistory } from './historyClient.js';
 import { fileAddressFor } from '../../shared/address.js';
 import { parseBrowserAddress } from '../../shared/url.js';
+import { TilePreview } from './pagePreview.js';
 import { IconFile, IconGlobe, IconClock, IconSearch, IconGo } from '../icons.js';
 
 const h = React.createElement;
@@ -144,7 +145,7 @@ export function StartPage(props) {
           title: entry.url,
           onClick: () => session.loadInput(entry.url),
         },
-        h('span', { className: 'dshss-start-shot' }, h(IconGlobe, { size: 32 })),
+        h(TilePreview, { key: entry.url, url: entry.url, favicon: entry.favicon }),
         h('span', { className: 'dshss-start-tileTitle' }, entry.title || entry.url),
         entry.title && entry.title !== entry.url
           ? h('span', { className: 'dshss-start-tileUrl' }, entry.url)

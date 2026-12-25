@@ -67,6 +67,25 @@ test('remove and clear report what they removed', async () => {
   expect((await store.list()).entries).toHaveLength(0);
 });
 
+test('a favicon attaches to the entry for its page and survives a restart', async () => {
+  const store = createHistoryStore(file);
+  await store.visit({ url: 'https://example.com/a', title: 'A' });
+  expect(await store.favicon({ url: 'https://example.com/a', favicon: 'https://example.com/icon.png' }))
+    .toEqual({ ok: true, updated: true });
+  // Idempotent: the same icon again reports no update and writes nothing.
+  expect(await store.favicon({ url: 'https://example.com/a', favicon: 'https://example.com/icon.png' }))
+    .toEqual({ ok: true, updated: false });
+  // Update-only: an address without an entry (never visited, or cleared) is a no-op,
+  // not an invented stub.
+  expect(await store.favicon({ url: 'https://example.com/missing', favicon: 'https://x.test/i.png' }))
+    .toEqual({ ok: true, updated: false });
+  expect(await store.favicon({ url: 'https://example.com/a', favicon: 'data:image/png;base64,AAAA' }))
+    .toEqual({ ok: false, error: 'invalid-input' });
+  const second = createHistoryStore(file);
+  const { entries } = await second.list();
+  expect(entries[0].favicon).toBe('https://example.com/icon.png');
+});
+
 test('entries survive a new store over the same file', async () => {
   const first = createHistoryStore(file);
   await first.visit({ url: 'https://example.com/keep', title: 'Keep' });
