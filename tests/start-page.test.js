@@ -229,7 +229,7 @@ test('a file address falls back to the file mark, a dead icon to its letter', ()
 });
 
 test('faviconFor guesses an origin icon for http(s) pages only', () => {
-  expect(faviconFor('https://github.com/ikunops/dsh-sidebar-suite')).toBe('https://github.com/favicon.ico');
+  expect(faviconFor('https://github.com/ikunops/dsh-sidebar-browser-suite')).toBe('https://github.com/favicon.ico');
   expect(faviconFor('http://127.0.0.1:7864/v1')).toBe('http://127.0.0.1:7864/favicon.ico');
   expect(faviconFor('dsh-resource://file/absolute/E:/x.md')).toBeUndefined();
   expect(faviconFor('javascript:alert(1)')).toBeUndefined();

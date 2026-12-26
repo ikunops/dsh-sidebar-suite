@@ -1,10 +1,10 @@
 /**
- * Host half of dsh-sidebar-suite.
+ * Host half of dsh-sidebar-browser-suite.
  *
  * Owns the durable browsing history shared by every session and both browser
  * engines (Desktop webview and Web iframe). The history is a small JSON file
  * under the DSH home directory, served over the authenticated webServer at
- * `/dsh-sidebar-suite/history`.
+ * `/dsh-sidebar-browser-suite/history`.
  */
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -15,7 +15,7 @@ import { randomUUID } from 'node:crypto';
  * Route prefix registered on the DSH webServer. Kept outside `/api`, which the connection layer claims
  * with one authenticated prefix route — a route nested there answers 401 before it is ever reached.
  */
-export const PREFIX = '/dsh-sidebar-suite';
+export const PREFIX = '/dsh-sidebar-browser-suite';
 
 /** Upper bound on retained history entries. */
 export const MAX_ENTRIES = 500;
@@ -152,7 +152,7 @@ export function createHistoryStore(file) {
         } catch (error) {
           if (error?.code !== 'ENOENT') {
             // A corrupt file must not take the plugin down; start clean.
-            console.error('[dsh-sidebar-suite] history read failed:', error);
+            console.error('[dsh-sidebar-browser-suite] history read failed:', error);
           }
           entries = [];
         } finally {
@@ -173,7 +173,7 @@ export function createHistoryStore(file) {
         await fs.rename(tmp, file);
       })
       .catch((error) => {
-        console.error('[dsh-sidebar-suite] history write failed:', error);
+        console.error('[dsh-sidebar-browser-suite] history write failed:', error);
       });
     return writeChain;
   }
@@ -350,7 +350,7 @@ export function createHandler(store) {
       const result = await store.clear();
       sendJson(res, 200, result);
     } catch (error) {
-      console.error('[dsh-sidebar-suite] history request failed:', error);
+      console.error('[dsh-sidebar-browser-suite] history request failed:', error);
       if (!res.headersSent) sendJson(res, 500, { ok: false, error: 'internal' });
       else res.end();
     }
@@ -366,6 +366,8 @@ export function historyFilePath(env = process.env) {
   const home = typeof env.DSH_HOME === 'string' && env.DSH_HOME.trim() !== ''
     ? env.DSH_HOME
     : path.join(os.homedir(), '.dsh');
+  // The directory keeps the original name so existing users keep their history
+  // across the package rename.
   return path.join(home, 'sidebar-suite', 'browser-history.json');
 }
 
@@ -387,6 +389,6 @@ export function apply(ctx) {
     // Exposure stays bounded by the webserver's browser-trust fence (Host/Origin/Fetch-Metadata),
     // which rejects DNS-rebinding and cross-site reads and never applies to loopback clients.
     () => webServer.register({ kind: 'prefix', path: PREFIX, auth: 'anonymous', handler }),
-    'dsh-sidebar-suite: history api',
+    'dsh-sidebar-browser-suite: history api',
   );
 }

@@ -166,7 +166,7 @@ export function createBrowserSession(options) {
       try {
         listener(state);
       } catch (error) {
-        console.error('[dsh-sidebar-suite] browser listener failed:', error);
+        console.error('[dsh-sidebar-browser-suite] browser listener failed:', error);
       }
     }
   }
@@ -354,7 +354,7 @@ export function createBrowserSession(options) {
       const loading = !state.error && typeof el.isLoading === 'function' && el.isLoading();
       if (loading !== state.loading) set({ loading });
     } catch (error) {
-      console.error('[dsh-sidebar-suite] browser observe failed:', error);
+      console.error('[dsh-sidebar-browser-suite] browser observe failed:', error);
     }
   }
 

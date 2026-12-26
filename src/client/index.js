@@ -29,7 +29,7 @@ const desktop = typeof globalThis !== 'undefined'
 export function apply(ctx) {
   const t = ctx.locale.bind(NS);
 
-  ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'sidebar-suite: copy');
+  ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'sidebar-browser-suite: copy');
 
   ctx.effect(() => ctx.sidebarRightTabs.register({
     id: BROWSER_ID,
@@ -50,7 +50,7 @@ export function apply(ctx) {
       description: () => t('browser.guideDescription'),
       icon: IconGlobe,
     }],
-  }), 'sidebar-suite: browser type');
+  }), 'sidebar-browser-suite: browser type');
 
   ctx.effect(() => ctx.sidebarRightTabs.register({
     id: HISTORY_ID,
@@ -64,7 +64,7 @@ export function apply(ctx) {
       description: () => t('history.guideDescription'),
       icon: IconClock,
     }],
-  }), 'sidebar-suite: history type');
+  }), 'sidebar-browser-suite: history type');
 
   // Take over the new-tab page: the shipped guide lists doors but cannot accept a URL or a path.
   // A chain entry wins over the fallback page, and the doors still come from the live registry.
@@ -77,22 +77,22 @@ export function apply(ctx) {
       inject: (sessionId) => ({ sessionId, tabs: ctx.sidebarRightTabs }),
     },
     GuideStart,
-  )), 'sidebar-suite: new tab page');
+  )), 'sidebar-browser-suite: new tab page');
 
   ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register(
     { name: 'sidebar.right.pane.tab', key: BROWSER_ID, locale: NS },
     BrowserBody,
-  )), 'sidebar-suite: browser body');
+  )), 'sidebar-browser-suite: browser body');
 
   ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register(
     { name: 'sidebar.right.pane.tab', key: HISTORY_ID, locale: NS },
     HistoryPage,
-  )), 'sidebar-suite: history body');
+  )), 'sidebar-browser-suite: history body');
 
   ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register(
     { name: 'sidebar.right.pane.tab.title', key: BROWSER_ID, locale: NS },
     BrowserTitle,
-  )), 'sidebar-suite: browser title');
+  )), 'sidebar-browser-suite: browser title');
 
   ctx.effect(() => ctx.documentPreviews.register({
     id: MARKDOWN_ID,
@@ -101,10 +101,10 @@ export function apply(ctx) {
     title: () => t('markdown.viewerLabel'),
     loading: 'text-pages',
     wrap: false,
-  }), 'sidebar-suite: markdown metadata');
+  }), 'sidebar-browser-suite: markdown metadata');
 
   ctx.effect(() => ctx.slots.inject('sidebar.right.tab.document', () => ctx.slots.register(
     { name: 'sidebar.right.tab.document', key: MARKDOWN_ID, locale: NS },
     MarkdownOutlineBody,
-  )), 'sidebar-suite: markdown body');
+  )), 'sidebar-browser-suite: markdown body');
 }

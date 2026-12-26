@@ -1,3 +1,3 @@
 - insert:
-    - id: sidebar-suite
-      name: 'dsh-sidebar-suite'
+    - id: sidebar-browser-suite
+      name: 'dsh-sidebar-browser-suite'

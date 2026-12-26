@@ -27,7 +27,7 @@ export function setTabTitle(sessionId, tabId, title) {
     try {
       listener();
     } catch (error) {
-      console.error('[dsh-sidebar-suite] title listener failed:', error);
+      console.error('[dsh-sidebar-browser-suite] title listener failed:', error);
     }
   }
 }

@@ -10,16 +10,16 @@ export const BROWSER_KIND = 'browser';
 export const HISTORY_KIND = 'browser-history';
 
 /** Sidebar right tab type id for the browser. */
-export const BROWSER_ID = 'dsh-sidebar-suite/browser';
+export const BROWSER_ID = 'dsh-sidebar-browser-suite/browser';
 
 /** Sidebar right tab type id for the history page. */
-export const HISTORY_ID = 'dsh-sidebar-suite/history';
+export const HISTORY_ID = 'dsh-sidebar-browser-suite/history';
 
 /** Document preview renderer id for Markdown with outline. */
-export const MARKDOWN_ID = 'dsh-sidebar-suite/markdown';
+export const MARKDOWN_ID = 'dsh-sidebar-browser-suite/markdown';
 
 /** Host history endpoint (relative; works on dsh-app://app and http origins). */
-export const HISTORY_API = '/dsh-sidebar-suite/history';
+export const HISTORY_API = '/dsh-sidebar-browser-suite/history';
 
 /** Local storage key prefix for per-tab browser state. */
 export const BROWSER_STORAGE_PREFIX = 'dsh-sidebar-suite.browser.v1';

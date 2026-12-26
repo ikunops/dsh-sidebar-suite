@@ -26,7 +26,7 @@ function loadBundle() {
     globalThis.window = previous;
   }
   if (loaded === undefined) throw new Error('bundle did not call window.__ModuleLoader__.load');
-  expect(loaded.id).toBe('dsh-sidebar-suite');
+  expect(loaded.id).toBe('dsh-sidebar-browser-suite');
   const React = {
     createElement: (...args) => ({ args }),
     Fragment: 'fragment',
@@ -158,8 +158,8 @@ test('apply registers the tab types, the bodies, the title and the Markdown prev
 
 test('the built bundle carries the history route the host serves', () => {
   const { source } = loadBundle();
-  expect(source).toContain('/dsh-sidebar-suite/history');
-  expect(source).not.toContain('/api/sidebar-suite');
+  expect(source).toContain('/dsh-sidebar-browser-suite/history');
+  expect(source).not.toContain('/api/sidebar-browser-suite');
 });
 
 test('the empty browser tab renders the start page instead of a placeholder', () => {

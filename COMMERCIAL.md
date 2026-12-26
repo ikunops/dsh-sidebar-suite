@@ -39,7 +39,7 @@ Copyright (c) 2026 ikunops. All rights reserved.
 
 三种方式任选其一：
 
-- **开 issue**：<https://github.com/ikunops/dsh-sidebar-suite/issues/new?title=commercial%20license%3A%20> —— 标题以 `commercial license` 开头，写明用途、部署方式、是否需要闭源分发。
+- **开 issue**：<https://github.com/ikunops/dsh-sidebar-browser-suite/issues/new?title=commercial%20license%3A%20> —— 标题以 `commercial license` 开头，写明用途、部署方式、是否需要闭源分发。
 - **发邮件**：**308492886@qq.com** —— 主题写 `commercial license`。
 - **GitHub**：通过账号 [@ikunops](https://github.com/ikunops) 联系。
 

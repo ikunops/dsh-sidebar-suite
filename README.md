@@ -1,6 +1,6 @@
-# dsh-sidebar-suite
+# dsh-sidebar-browser-suite
 
-DSH（DeepSeek Harness）右侧栏增强套件，作为一个外部插件包安装，不修改 DSH 安装包与源码。
+DSH（DeepSeek Harness）右侧栏浏览器套件，作为一个外部插件包安装，不修改 DSH 安装包与源码。
 
 解决两件事：
 
@@ -39,7 +39,7 @@ node scripts/build-client.mjs
 bun test
 ```
 
-- `index.js`：Host 半，注册 `/dsh-sidebar-suite/history` 路由。
+- `index.js`：Host 半，注册 `/dsh-sidebar-browser-suite/history` 路由。
 - `src/client`：客户端半，`src/client/index.js` 是入口，构建脚本把 React 留作外部依赖并包成 `window.__ModuleLoader__.load(...)`。
 - `src/shared`：宿主与客户端共用的纯函数（地址解析、Markdown 解析、时间分桶、资源地址）。
 - `cordis.patch.yml`：把插件行插入 profile。
@@ -48,7 +48,7 @@ bun test
 
 ## 安装 / 卸载
 
-通过 DSH 的插件管理把本目录作为 bundle 安装（`link:` 形式，改动即时生效于同一 profile 的所有会话）。停用 bundle 会一次性撤掉两个标签类型、两个面板、标题组件与 Markdown 渲染器；历史记录文件本身保留。
+通过 DSH 的插件管理安装本 bundle：`dsh-sidebar-browser-suite`（npm）或 `github:ikunops/dsh-sidebar-browser-suite`；本地开发也可以 `link:` 方式直接链接本目录（改动即时生效于同一 profile 的所有会话）。停用 bundle 会一次性撤掉两个标签类型、两个面板、标题组件与 Markdown 渲染器；历史记录文件本身保留（数据目录沿用旧名 `sidebar-suite`，升级不丢历史）。
 
 ## License
 
