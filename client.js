@@ -82,6 +82,7 @@ module.exports = __toCommonJS(exports_client);
 var NS = "sidebarSuite";
 var BROWSER_KIND = "browser";
 var HISTORY_KIND = "browser-history";
+var GUIDE_KIND = "guide";
 var BROWSER_ID = "dsh-sidebar-browser-suite/browser";
 var HISTORY_ID = "dsh-sidebar-browser-suite/history";
 var MARKDOWN_ID = "dsh-sidebar-browser-suite/markdown";
@@ -118,6 +119,7 @@ var zh = {
   "history.guideTitle": "浏览历史",
   "history.guideDescription": "查看并重新打开侧栏浏览器访问过的链接",
   "history.heading": "浏览历史",
+  "history.back": "返回开始页",
   "history.searchPlaceholder": "搜索标题或网址",
   "history.refresh": "刷新",
   "history.clear": "清空",
@@ -211,6 +213,7 @@ var en = {
   "history.guideTitle": "Browsing history",
   "history.guideDescription": "View and reopen links visited in the sidebar browser",
   "history.heading": "Browsing history",
+  "history.back": "Back to start page",
   "history.searchPlaceholder": "Search title or URL",
   "history.refresh": "Refresh",
   "history.clear": "Clear",
@@ -1900,6 +1903,12 @@ function HistoryPage(props) {
     const write = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(entry.url) : Promise.reject(new Error("clipboard"));
     write.then(() => setCopiedId(entry.id), () => setCopiedId(undefined));
   }, []);
+  const backToStart = React8.useCallback(() => {
+    try {
+      tab.actions.openTab(GUIDE_KIND, { replaceTab: true });
+      tab.actions.close();
+    } catch {}
+  }, [tab]);
   const rows = entries.map((entry) => h7("li", { key: entry.id, className: "dshss-page-row" }, h7("button", { type: "button", className: "dshss-page-open", title: entry.url, onClick: () => openUrl(entry.url) }, h7("span", { className: "dshss-entry-title" }, entry.title || entry.url), h7("span", { className: "dshss-entry-url" }, entry.url), h7("span", { className: "dshss-entry-meta" }, formatRelative(entry.lastVisitedAt, t), entry.visitCount > 1 ? ` · ${t("history.visits", { count: String(entry.visitCount) })}` : "")), h7("div", { className: "dshss-page-actions" }, h7("button", {
     type: "button",
     className: "dshss-tool",
@@ -1934,7 +1943,13 @@ function HistoryPage(props) {
   } else {
     body = h7("ul", { className: "dshss-page-list" }, rows);
   }
-  return h7("div", { className: "dshss-page", "data-sidebar-suite": "history" }, h7("style", null, CSS), h7("div", { className: "dshss-page-head" }, h7(IconClock, { size: 14 }), h7("span", { className: "dshss-page-title" }, t("history.heading")), h7("span", { className: "dshss-entry-meta" }, t("history.count", { count: String(total) })), h7("span", { className: "dshss-spacer" }), h7("button", {
+  return h7("div", { className: "dshss-page", "data-sidebar-suite": "history" }, h7("style", null, CSS), h7("div", { className: "dshss-page-head" }, h7("button", {
+    type: "button",
+    className: "dshss-tool",
+    title: t("history.back"),
+    "aria-label": t("history.back"),
+    onClick: backToStart
+  }, h7(IconBack, { size: 14 })), h7(IconClock, { size: 14 }), h7("span", { className: "dshss-page-title" }, t("history.heading")), h7("span", { className: "dshss-entry-meta" }, t("history.count", { count: String(total) })), h7("span", { className: "dshss-spacer" }), h7("button", {
     type: "button",
     className: "dshss-tool",
     title: t("browser.historyRefresh"),

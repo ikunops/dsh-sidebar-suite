@@ -1,6 +1,6 @@
 {
   "name": "dsh-sidebar-browser-suite",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Sidebar browser, persistent history and Markdown outline for DSH",
   "license": "AGPL-3.0-only",
   "type": "module",

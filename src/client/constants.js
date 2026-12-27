@@ -9,6 +9,9 @@ export const BROWSER_KIND = 'browser';
 /** Tab kind of the standalone history page. */
 export const HISTORY_KIND = 'browser-history';
 
+/** Tab kind of the sidebar's built-in new-tab page (the "start page" in this suite). */
+export const GUIDE_KIND = 'guide';
+
 /** Sidebar right tab type id for the browser. */
 export const BROWSER_ID = 'dsh-sidebar-browser-suite/browser';
 

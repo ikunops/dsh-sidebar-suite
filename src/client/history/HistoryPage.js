@@ -2,9 +2,9 @@
 import * as React from 'react';
 import { fetchHistory, removeVisit, clearHistory } from '../browser/historyClient.js';
 import { formatRelative } from '../format.js';
-import { BROWSER_KIND } from '../constants.js';
+import { BROWSER_KIND, GUIDE_KIND } from '../constants.js';
 import { CSS } from '../styles.js';
-import { IconRefresh, IconTrash, IconClock, IconSearch, IconExternal, IconGo } from '../icons.js';
+import { IconBack, IconRefresh, IconTrash, IconClock, IconSearch, IconExternal, IconGo } from '../icons.js';
 
 const h = React.createElement;
 
@@ -75,6 +75,15 @@ export function HistoryPage(props) {
       : Promise.reject(new Error('clipboard'));
     write.then(() => setCopiedId(entry.id), () => setCopiedId(undefined));
   }, []);
+
+  const backToStart = React.useCallback(() => {
+    try {
+      tab.actions.openTab(GUIDE_KIND, { replaceTab: true });
+      tab.actions.close();
+    } catch {
+      // A closed sidebar cannot mint a tab.
+    }
+  }, [tab]);
 
   const rows = entries.map((entry) => h(
     'li',
@@ -155,6 +164,17 @@ export function HistoryPage(props) {
     h(
       'div',
       { className: 'dshss-page-head' },
+      h(
+        'button',
+        {
+          type: 'button',
+          className: 'dshss-tool',
+          title: t('history.back'),
+          'aria-label': t('history.back'),
+          onClick: backToStart,
+        },
+        h(IconBack, { size: 14 }),
+      ),
       h(IconClock, { size: 14 }),
       h('span', { className: 'dshss-page-title' }, t('history.heading')),
       h('span', { className: 'dshss-entry-meta' }, t('history.count', { count: String(total) })),
