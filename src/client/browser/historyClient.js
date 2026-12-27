@@ -60,6 +60,32 @@ export function recordFavicon(entry) {
 }
 
 /**
+ * @param {{url: string, preview: string}} entry - page plus its preview data URL.
+ * @returns {Promise<{ok: true, updated: boolean}>} attachment result.
+ */
+export function recordPreview(entry) {
+  return requestJson(`${HISTORY_API}/preview`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ url: entry.url, preview: entry.preview }),
+  });
+}
+
+/**
+ * Ask the host to render previews for addresses whose tiles lack one.
+ * The captures run in the background; the response only reports scheduling.
+ * @param {string[]} urls - addresses to capture, most recent first.
+ * @returns {Promise<{ok: true, available: boolean, queued: number}>} schedule result.
+ */
+export function requestPreviews(urls) {
+  return requestJson(`${HISTORY_API}/preview/capture`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ urls }),
+  });
+}
+
+/**
  * @param {string} id - entry id.
  * @returns {Promise<{ok: true, removed: boolean}>} removal result.
  */

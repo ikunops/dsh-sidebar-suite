@@ -9,7 +9,7 @@
  * recent pages come from the suite's own history store.
  */
 import * as React from 'react';
-import { fetchHistory } from '../browser/historyClient.js';
+import { useRecentPages } from '../browser/recentPages.js';
 import { fileAddressFor } from '../../shared/address.js';
 import { parseBrowserAddress } from '../../shared/url.js';
 import { BROWSER_KIND } from '../constants.js';
@@ -58,8 +58,7 @@ export function GuideStart(props) {
 
   const [entries, setEntries] = React.useState(() => (tabs ? tabs.guide() : []));
   const [query, setQuery] = React.useState('');
-  const [recent, setRecent] = React.useState([]);
-  const [status, setStatus] = React.useState('loading');
+  const { entries: recent, status } = useRecentPages();
   const [failure, setFailure] = React.useState(undefined);
 
   React.useEffect(() => {
@@ -67,22 +66,6 @@ export function GuideStart(props) {
     setEntries(tabs.guide());
     return tabs.subscribe(() => setEntries(tabs.guide()));
   }, [tabs]);
-
-  React.useEffect(() => {
-    let alive = true;
-    fetchHistory()
-      .then((data) => {
-        if (!alive) return;
-        setRecent(Array.isArray(data.entries) ? data.entries : []);
-        setStatus('ready');
-      })
-      .catch(() => {
-        if (alive) setStatus('error');
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
 
   const needle = query.trim().toLowerCase();
   const kinds = React.useMemo(() => {
@@ -207,7 +190,7 @@ export function GuideStart(props) {
             title: entry.url,
             onClick: () => openUrl(entry.url),
           },
-          h(TilePreview, { key: entry.url, url: entry.url, favicon: entry.favicon }),
+          h(TilePreview, { key: entry.url, url: entry.url, favicon: entry.favicon, preview: entry.preview }),
           h('span', { className: 'dshss-start-tileTitle' }, entry.title || entry.url),
           titled ? h('span', { className: 'dshss-start-tileUrl' }, entry.url) : null,
         );

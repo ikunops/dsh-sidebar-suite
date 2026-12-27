@@ -88,6 +88,8 @@ mock.module(resolve(import.meta.dir, '..', 'src', 'client', 'browser', 'historyC
   recordVisit: async () => {},
   removeVisit: async () => {},
   clearHistory: async () => {},
+  recordPreview: async () => ({ ok: true, updated: false }),
+  requestPreviews: async () => ({ ok: true, available: false, queued: 0 }),
 }));
 
 const { StartPage } = await import('../src/client/browser/StartPage.js');
@@ -209,6 +211,24 @@ test('a tile previews its favicon when the host recorded one', () => {
   expect(markup).toContain('img');
   expect(markup).toContain('https://github.githubassets.com/favicons/favicon.svg');
   expect(markup).not.toContain('favicon.ico');
+});
+
+test('a recorded preview image wins over the favicon', () => {
+  const markup = flatten(TilePreview({
+    url: 'https://github.com/ikunops',
+    favicon: 'https://github.githubassets.com/favicons/favicon.svg',
+    preview: 'data:image/jpeg;base64,anBn',
+  }));
+  expect(markup).toContain('dshss-start-thumb');
+  expect(markup).toContain('data:image/jpeg;base64,anBn');
+  // The favicon is not fetched while the preview is shown.
+  expect(markup).not.toContain('github.githubassets.com');
+});
+
+test('a preview value that is not a stored image data URL is ignored', () => {
+  const markup = flatten(TilePreview({ url: 'https://example.test/', preview: 'javascript:alert(1)' }));
+  expect(markup).not.toContain('dshss-start-thumb');
+  expect(markup).toContain('dshss-start-favicon');
 });
 
 test('a recorded favicon must be an http(s) address, else the guess is used', () => {

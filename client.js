@@ -362,7 +362,7 @@ var IconClock = makeIcon([
 ]);
 
 // src/client/browser/BrowserBody.js
-var React5 = __toESM(require("react"), 1);
+var React6 = __toESM(require("react"), 1);
 
 // src/shared/url.js
 var MAX_BROWSER_URL_LENGTH = 16 * 1024;
@@ -443,6 +443,20 @@ function recordFavicon(entry) {
     body: JSON.stringify({ url: entry.url, favicon: entry.favicon })
   });
 }
+function recordPreview(entry) {
+  return requestJson(`${HISTORY_API}/preview`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ url: entry.url, preview: entry.preview })
+  });
+}
+function requestPreviews(urls) {
+  return requestJson(`${HISTORY_API}/preview/capture`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ urls })
+  });
+}
 function removeVisit(id) {
   return requestJson(`${HISTORY_API}/remove`, {
     method: "POST",
@@ -456,6 +470,83 @@ function clearHistory() {
     headers: { "content-type": "application/json" },
     body: "{}"
   });
+}
+
+// src/client/browser/pageThumb.js
+var THUMB_WIDTH = 480;
+var THUMB_QUALITY = 0.74;
+var SETTLE_DELAY_MS = 1500;
+var SAME_PAGE_RETRY_MS = 30 * 60 * 1000;
+var lastCapture = new Map;
+async function shrinkToThumb(pngDataUrl) {
+  if (typeof document === "undefined")
+    return;
+  const image = await new Promise((resolve, reject) => {
+    const el = new Image;
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error("image-decode-failed"));
+    el.src = pngDataUrl;
+  });
+  const width = THUMB_WIDTH;
+  const height = Math.max(1, Math.round(image.naturalHeight / Math.max(1, image.naturalWidth) * width));
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d");
+  if (!context)
+    return;
+  context.drawImage(image, 0, 0, width, height);
+  const jpeg = canvas.toDataURL("image/jpeg", THUMB_QUALITY);
+  if (typeof jpeg !== "string" || !jpeg.startsWith("data:image/jpeg;base64,"))
+    return;
+  return jpeg;
+}
+function capturePagePreview(el, url) {
+  if (typeof el?.capturePage !== "function")
+    return false;
+  let parsed;
+  let origin;
+  try {
+    origin = window.location.origin;
+  } catch {
+    origin = undefined;
+  }
+  try {
+    parsed = parseBrowserAddress(url, origin);
+  } catch {
+    return false;
+  }
+  if (!parsed.ok)
+    return false;
+  const href = parsed.target.url;
+  const previous = lastCapture.get(href);
+  const now = Date.now();
+  if (previous !== undefined && now - previous < SAME_PAGE_RETRY_MS)
+    return false;
+  if (el.clientWidth === 0 || el.clientHeight === 0)
+    return false;
+  lastCapture.set(href, now);
+  (async () => {
+    try {
+      const png = await el.capturePage();
+      const dataUrl = typeof png?.toDataURL === "function" ? png.toDataURL() : undefined;
+      if (typeof dataUrl !== "string" || !dataUrl.startsWith("data:image/"))
+        return;
+      const jpeg = await shrinkToThumb(dataUrl);
+      if (jpeg === undefined)
+        return;
+      await recordPreview({ url: href, preview: jpeg });
+    } catch {}
+  })();
+  return true;
+}
+function schedulePreviewCapture(el, url) {
+  if (typeof url !== "string" || url === "")
+    return;
+  setTimeout(() => {
+    if (el.isConnected)
+      capturePagePreview(el, url);
+  }, SETTLE_DELAY_MS);
 }
 
 // src/client/browser/BrowserController.js
@@ -742,8 +833,10 @@ function createBrowserSession(options) {
         observe(false);
     });
     el.addEventListener("did-stop-loading", () => {
-      if (guest === el)
-        observe(false);
+      if (guest !== el)
+        return;
+      observe(false);
+      schedulePreviewCapture(el, state.entries[state.index]?.url);
     });
     el.addEventListener("page-title-updated", () => {
       if (guest === el)
@@ -1141,7 +1234,59 @@ function HistoryDrawer({ t, onPick, onOpenAll, onClose }) {
 }
 
 // src/client/browser/StartPage.js
-var React4 = __toESM(require("react"), 1);
+var React5 = __toESM(require("react"), 1);
+
+// src/client/browser/recentPages.js
+var React3 = __toESM(require("react"), 1);
+var requested = new Set;
+var BACKFILL_LIMIT = 8;
+var REFETCH_DELAY_MS = 9000;
+function isHttpPage(url) {
+  return /^https?:\/\//i.test(url);
+}
+function useRecentPages() {
+  const [entries, setEntries] = React3.useState([]);
+  const [status, setStatus] = React3.useState("loading");
+  React3.useEffect(() => {
+    let alive = true;
+    let refetchTimer;
+    const refresh = () => {
+      fetchHistory().then((data) => {
+        if (alive)
+          setEntries(Array.isArray(data.entries) ? data.entries : []);
+      }).catch(() => {});
+    };
+    fetchHistory().then((data) => {
+      if (!alive)
+        return;
+      const loaded = Array.isArray(data.entries) ? data.entries : [];
+      setEntries(loaded);
+      setStatus("ready");
+      const missing = loaded.filter((entry) => entry && isHttpPage(entry.url) && typeof entry.preview !== "string" && !requested.has(entry.url)).slice(0, BACKFILL_LIMIT);
+      if (missing.length === 0)
+        return;
+      for (const entry of missing)
+        requested.add(entry.url);
+      requestPreviews(missing.map((entry) => entry.url)).then((result) => {
+        if (!alive || !result || result.ok !== true || !(result.queued > 0))
+          return;
+        refetchTimer = setTimeout(() => {
+          if (alive)
+            refresh();
+        }, REFETCH_DELAY_MS);
+      }).catch(() => {});
+    }).catch(() => {
+      if (alive)
+        setStatus("error");
+    });
+    return () => {
+      alive = false;
+      if (refetchTimer !== undefined)
+        clearTimeout(refetchTimer);
+    };
+  }, []);
+  return { entries, status };
+}
 
 // src/shared/address.js
 function encodeSegment(segment) {
@@ -1168,8 +1313,8 @@ function fileAddressFor(sessionId, path) {
 }
 
 // src/client/browser/pagePreview.js
-var React3 = __toESM(require("react"), 1);
-var h3 = React3.createElement;
+var React4 = __toESM(require("react"), 1);
+var h3 = React4.createElement;
 function faviconFor(url) {
   if (typeof url !== "string" || url === "")
     return;
@@ -1196,12 +1341,24 @@ function letterFor(url) {
   const match = /[a-z0-9]/i.exec(parsed.hostname);
   return match === null ? undefined : match[0].toUpperCase();
 }
+var PREVIEW_PATTERN = /^data:image\/(jpeg|png|webp);base64,/;
 function TilePreview(props) {
   const recorded = typeof props.favicon === "string" && /^https?:\/\//i.test(props.favicon) ? props.favicon : undefined;
   const known = recorded ?? faviconFor(props.url);
-  const [failed, setFailed] = React3.useState(false);
+  const preview = typeof props.preview === "string" && PREVIEW_PATTERN.test(props.preview) ? props.preview : undefined;
+  const [failed, setFailed] = React4.useState(false);
+  const [previewFailed, setPreviewFailed] = React4.useState(false);
   let body;
-  if (known !== undefined && !failed) {
+  if (preview !== undefined && !previewFailed) {
+    body = h3("img", {
+      className: "dshss-start-thumb",
+      src: preview,
+      alt: "",
+      loading: "lazy",
+      draggable: false,
+      onError: () => setPreviewFailed(true)
+    });
+  } else if (known !== undefined && !failed) {
     body = h3("img", {
       className: "dshss-start-favicon",
       src: known,
@@ -1220,31 +1377,15 @@ function TilePreview(props) {
 }
 
 // src/client/browser/StartPage.js
-var h4 = React4.createElement;
+var h4 = React5.createElement;
 var RECENT_TILES = 6;
 function StartPage(props) {
   const { t, sessionId, session, focusAddress, onOpenHistory, onOpenResource } = props;
-  const [query, setQuery] = React4.useState("");
-  const [entries, setEntries] = React4.useState([]);
-  const [status, setStatus] = React4.useState("loading");
-  const [fileOpen, setFileOpen] = React4.useState(false);
-  const [filePath, setFilePath] = React4.useState("");
-  const [fileFailure, setFileFailure] = React4.useState(undefined);
-  React4.useEffect(() => {
-    let alive = true;
-    fetchHistory().then((data) => {
-      if (!alive)
-        return;
-      setEntries(Array.isArray(data.entries) ? data.entries : []);
-      setStatus("ready");
-    }).catch(() => {
-      if (alive)
-        setStatus("error");
-    });
-    return () => {
-      alive = false;
-    };
-  }, []);
+  const [query, setQuery] = React5.useState("");
+  const { entries, status } = useRecentPages();
+  const [fileOpen, setFileOpen] = React5.useState(false);
+  const [filePath, setFilePath] = React5.useState("");
+  const [fileFailure, setFileFailure] = React5.useState(undefined);
   const needle = query.trim().toLowerCase();
   const matches = needle === "" ? entries : entries.filter((entry) => (entry.title ?? "").toLowerCase().includes(needle) || entry.url.toLowerCase().includes(needle));
   const tiles = matches.slice(0, RECENT_TILES);
@@ -1305,7 +1446,7 @@ function StartPage(props) {
       className: "dshss-start-tile",
       title: entry.url,
       onClick: () => session.loadInput(entry.url)
-    }, h4(TilePreview, { key: entry.url, url: entry.url, favicon: entry.favicon }), h4("span", { className: "dshss-start-tileTitle" }, entry.title || entry.url), entry.title && entry.title !== entry.url ? h4("span", { className: "dshss-start-tileUrl" }, entry.url) : null)));
+    }, h4(TilePreview, { key: entry.url, url: entry.url, favicon: entry.favicon, preview: entry.preview }), h4("span", { className: "dshss-start-tileTitle" }, entry.title || entry.url), entry.title && entry.title !== entry.url ? h4("span", { className: "dshss-start-tileUrl" }, entry.url) : null)));
   }
   return h4("div", { className: "dshss-start", "data-sidebar-suite": "start" }, h4("div", { className: "dshss-start-inner" }, h4("form", { className: "dshss-start-search", onSubmit: submitSearch, role: "search" }, h4(IconSearch, { size: 16 }), h4("input", {
     type: "text",
@@ -1449,7 +1590,8 @@ html:has([data-dockkit-pointer]) .dshss-webview { pointer-events: none; }
 .dshss-start-tile { display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 0 0 9px; overflow: hidden; border: 0.5px solid var(--dsw-alias-border-l2, rgba(127,127,127,0.22)); border-radius: 10px; background: var(--dsw-alias-bg-layer-1, rgba(127,127,127,0.06)); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .dshss-start-tile:hover { border-color: var(--dsw-alias-border-l1, rgba(127,127,127,0.35)); background: var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,0.1)); }
 .dshss-start-tile:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); outline-offset: -2px; }
-.dshss-start-shot { display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 10; margin-bottom: 8px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,0.1)); }
+.dshss-start-shot { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 10; margin-bottom: 8px; overflow: hidden; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,0.1)); }
+.dshss-start-thumb { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
 .dshss-start-favBox { display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; overflow: hidden; border: 0.5px solid var(--dsw-alias-border-l2, rgba(127,127,127,0.16)); border-radius: 14px; background: var(--dsw-alias-bg-layer-1, rgba(127,127,127,0.08)); }
 .dshss-start-favicon { width: 36px; height: 36px; object-fit: contain; border-radius: 8px; }
 .dshss-start-favLetter { font-size: 22px; font-weight: 600; line-height: 1; color: var(--dsw-alias-label-secondary); }
@@ -1537,18 +1679,18 @@ html:has([data-dockkit-pointer]) .dshss-webview { pointer-events: none; }
 `;
 
 // src/client/browser/BrowserBody.js
-var h5 = React5.createElement;
+var h5 = React6.createElement;
 function BrowserBody(props) {
   const tabInfo = props.useTabInfo();
   const tab = tabInfo.tab;
   const t = typeof props.t === "function" ? props.t : (key) => key;
   const sessionId = props.sessionId;
   const initialUrl = tab.navigation && tab.navigation.params && typeof tab.navigation.params.url === "string" ? tab.navigation.params.url : undefined;
-  const tabRef = React5.useRef(tab);
+  const tabRef = React6.useRef(tab);
   tabRef.current = tab;
-  const propsRef = React5.useRef(props);
+  const propsRef = React6.useRef(props);
   propsRef.current = props;
-  const [session] = React5.useState(() => createBrowserSession({
+  const [session] = React6.useState(() => createBrowserSession({
     tabId: tab.id,
     sessionId,
     initialUrl,
@@ -1560,16 +1702,16 @@ function BrowserBody(props) {
     },
     onTitle: (title) => setTabTitle(sessionId, tab.id, title)
   }));
-  const [state, setState] = React5.useState(() => session.getState());
-  const [historyOpen, setHistoryOpen] = React5.useState(false);
-  const containerRef = React5.useRef(null);
-  const addressRef = React5.useRef(null);
+  const [state, setState] = React6.useState(() => session.getState());
+  const [historyOpen, setHistoryOpen] = React6.useState(false);
+  const containerRef = React6.useRef(null);
+  const addressRef = React6.useRef(null);
   const currentUrl = state.entries[state.index] ? state.entries[state.index].url : "";
-  const [draft, setDraft] = React5.useState(() => {
+  const [draft, setDraft] = React6.useState(() => {
     const initial = session.getState();
     return initial.entries[initial.index] ? initial.entries[initial.index].url : "";
   });
-  React5.useEffect(() => {
+  React6.useEffect(() => {
     const unsubscribe = session.subscribe(setState);
     setState(session.getState());
     const el = containerRef.current;
@@ -1580,10 +1722,10 @@ function BrowserBody(props) {
       session.dispose();
     };
   }, [session]);
-  React5.useEffect(() => {
+  React6.useEffect(() => {
     setDraft(currentUrl);
   }, [state.addressRevision]);
-  React5.useEffect(() => {
+  React6.useEffect(() => {
     setTabTitle(sessionId, tab.id, state.title);
   }, [state.title, sessionId, tab.id]);
   const canBack = state.index > 0;
@@ -1686,12 +1828,12 @@ function BrowserBody(props) {
 }
 
 // src/client/browser/BrowserTitle.js
-var React6 = __toESM(require("react"), 1);
-var h6 = React6.createElement;
+var React7 = __toESM(require("react"), 1);
+var h6 = React7.createElement;
 function useLiveTitle(sessionId, tabId) {
-  const subscribe = React6.useCallback((listener) => subscribeTitles(listener), []);
-  const getSnapshot = React6.useCallback(() => getTabTitle(sessionId, tabId), [sessionId, tabId]);
-  return React6.useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const subscribe = React7.useCallback((listener) => subscribeTitles(listener), []);
+  const getSnapshot = React7.useCallback(() => getTabTitle(sessionId, tabId), [sessionId, tabId]);
+  return React7.useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 function BrowserTitle(props) {
   const tabInfo = props.useTabInfo();
@@ -1703,20 +1845,20 @@ function BrowserTitle(props) {
 }
 
 // src/client/history/HistoryPage.js
-var React7 = __toESM(require("react"), 1);
-var h7 = React7.createElement;
+var React8 = __toESM(require("react"), 1);
+var h7 = React8.createElement;
 var SEARCH_DELAY = 250;
 function HistoryPage(props) {
   const t = typeof props.t === "function" ? props.t : (key) => key;
   const tabInfo = props.useTabInfo();
   const tab = tabInfo.tab;
-  const [entries, setEntries] = React7.useState([]);
-  const [status, setStatus] = React7.useState("loading");
-  const [total, setTotal] = React7.useState(0);
-  const [query, setQuery] = React7.useState("");
-  const [confirmClear, setConfirmClear] = React7.useState(false);
-  const [copiedId, setCopiedId] = React7.useState(undefined);
-  const load = React7.useCallback((text) => {
+  const [entries, setEntries] = React8.useState([]);
+  const [status, setStatus] = React8.useState("loading");
+  const [total, setTotal] = React8.useState(0);
+  const [query, setQuery] = React8.useState("");
+  const [confirmClear, setConfirmClear] = React8.useState(false);
+  const [copiedId, setCopiedId] = React8.useState(undefined);
+  const load = React8.useCallback((text) => {
     let alive = true;
     setStatus((previous) => previous === "ready" ? "refreshing" : "loading");
     fetchHistory(text).then((data) => {
@@ -1733,28 +1875,28 @@ function HistoryPage(props) {
       alive = false;
     };
   }, []);
-  React7.useEffect(() => {
+  React8.useEffect(() => {
     const timer = setTimeout(() => load(query), SEARCH_DELAY);
     return () => clearTimeout(timer);
   }, [query, load]);
-  React7.useEffect(() => {
+  React8.useEffect(() => {
     if (copiedId === undefined)
       return;
     const timer = setTimeout(() => setCopiedId(undefined), 1500);
     return () => clearTimeout(timer);
   }, [copiedId]);
-  React7.useEffect(() => {
+  React8.useEffect(() => {
     if (!confirmClear)
       return;
     const timer = setTimeout(() => setConfirmClear(false), 4000);
     return () => clearTimeout(timer);
   }, [confirmClear]);
-  const openUrl = React7.useCallback((url) => {
+  const openUrl = React8.useCallback((url) => {
     try {
       tab.actions.openTab(BROWSER_KIND, { params: { url }, revealIfOpened: true });
     } catch {}
   }, [tab]);
-  const copyUrl = React7.useCallback((entry) => {
+  const copyUrl = React8.useCallback((entry) => {
     const write = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(entry.url) : Promise.reject(new Error("clipboard"));
     write.then(() => setCopiedId(entry.id), () => setCopiedId(undefined));
   }, []);
@@ -1826,8 +1968,8 @@ function HistoryPage(props) {
 }
 
 // src/client/guide/GuideStart.js
-var React8 = __toESM(require("react"), 1);
-var h8 = React8.createElement;
+var React9 = __toESM(require("react"), 1);
+var h8 = React9.createElement;
 var RECENT_TILES2 = 6;
 function textOf(value) {
   if (typeof value === "function") {
@@ -1848,34 +1990,18 @@ function GuideStart(props) {
   const sessionId = props.sessionId;
   const tabInfo = typeof props.useTabInfo === "function" ? props.useTabInfo() : undefined;
   const tab = tabInfo?.tab;
-  const [entries, setEntries] = React8.useState(() => tabs ? tabs.guide() : []);
-  const [query, setQuery] = React8.useState("");
-  const [recent, setRecent] = React8.useState([]);
-  const [status, setStatus] = React8.useState("loading");
-  const [failure, setFailure] = React8.useState(undefined);
-  React8.useEffect(() => {
+  const [entries, setEntries] = React9.useState(() => tabs ? tabs.guide() : []);
+  const [query, setQuery] = React9.useState("");
+  const { entries: recent, status } = useRecentPages();
+  const [failure, setFailure] = React9.useState(undefined);
+  React9.useEffect(() => {
     if (!tabs)
       return;
     setEntries(tabs.guide());
     return tabs.subscribe(() => setEntries(tabs.guide()));
   }, [tabs]);
-  React8.useEffect(() => {
-    let alive = true;
-    fetchHistory().then((data) => {
-      if (!alive)
-        return;
-      setRecent(Array.isArray(data.entries) ? data.entries : []);
-      setStatus("ready");
-    }).catch(() => {
-      if (alive)
-        setStatus("error");
-    });
-    return () => {
-      alive = false;
-    };
-  }, []);
   const needle = query.trim().toLowerCase();
-  const kinds = React8.useMemo(() => {
+  const kinds = React9.useMemo(() => {
     const sorted = [...entries].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
     if (needle === "")
       return sorted;
@@ -1961,7 +2087,7 @@ function GuideStart(props) {
         className: "dshss-start-tile",
         title: entry.url,
         onClick: () => openUrl(entry.url)
-      }, h8(TilePreview, { key: entry.url, url: entry.url, favicon: entry.favicon }), h8("span", { className: "dshss-start-tileTitle" }, entry.title || entry.url), titled ? h8("span", { className: "dshss-start-tileUrl" }, entry.url) : null);
+      }, h8(TilePreview, { key: entry.url, url: entry.url, favicon: entry.favicon, preview: entry.preview }), h8("span", { className: "dshss-start-tileTitle" }, entry.title || entry.url), titled ? h8("span", { className: "dshss-start-tileUrl" }, entry.url) : null);
     }));
   }
   return h8("div", { className: "dshss-start dshss-guide", "data-sidebar-suite": "guide" }, h8("style", null, CSS), h8("div", { className: "dshss-start-inner" }, h8("form", { className: "dshss-start-search", onSubmit: submit, role: "search" }, h8(IconSearch, { size: 16 }), h8("input", {
@@ -1984,7 +2110,7 @@ function GuideStart(props) {
 }
 
 // src/client/markdown/MarkdownOutlineBody.js
-var React10 = __toESM(require("react"), 1);
+var React11 = __toESM(require("react"), 1);
 
 // src/shared/markdown.js
 var FRONTMATTER_RE = /^\uFEFF?---[ \t]*\r?\n(?:([\s\S]*?)\r?\n)??(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/u;
@@ -2467,14 +2593,14 @@ function markdownImageUrl(base, documentPath, destination) {
 }
 
 // src/client/markdown/render.js
-var React9 = __toESM(require("react"), 1);
-var h9 = React9.createElement;
+var React10 = __toESM(require("react"), 1);
+var h9 = React10.createElement;
 function FrontmatterBox({ source }) {
   return h9("div", { className: "dshss-md-frontmatter" }, h9("pre", null, source));
 }
 function CodeBlock({ lang, value, wrap, labels }) {
-  const [copied, setCopied] = React9.useState(false);
-  React9.useEffect(() => {
+  const [copied, setCopied] = React10.useState(false);
+  React10.useEffect(() => {
     if (!copied)
       return;
     const timer = setTimeout(() => setCopied(false), 1500);
@@ -2583,13 +2709,13 @@ function buildTree(headings) {
 }
 function OutlineNode({ node, activeId, onJump }) {
   const heading = node.heading;
-  return React10.createElement("li", { className: "dshss-md-railItem" }, React10.createElement("button", {
+  return React11.createElement("li", { className: "dshss-md-railItem" }, React11.createElement("button", {
     type: "button",
     className: activeId === heading.id ? "dshss-md-railLink dshss-md-railLink-active" : "dshss-md-railLink",
     style: { paddingLeft: `${8 + Math.max(0, heading.depth - 1) * 12}px` },
     title: heading.text,
     onClick: () => onJump(heading.id)
-  }, heading.text), node.children.length === 0 ? null : React10.createElement("ul", { className: "dshss-md-railList" }, node.children.map((child) => React10.createElement(OutlineNode, {
+  }, heading.text), node.children.length === 0 ? null : React11.createElement("ul", { className: "dshss-md-railList" }, node.children.map((child) => React11.createElement(OutlineNode, {
     key: child.heading.id,
     node: child,
     activeId,
@@ -2598,18 +2724,18 @@ function OutlineNode({ node, activeId, onJump }) {
 }
 function MarkdownOutlineBody(props) {
   const t = props.t;
-  const [open, setOpen] = React10.useState(readOutlineOpen);
-  const [activeId, setActiveId] = React10.useState(undefined);
-  const [narrow, setNarrow] = React10.useState(false);
-  const scrollRef = React10.useRef(null);
+  const [open, setOpen] = React11.useState(readOutlineOpen);
+  const [activeId, setActiveId] = React11.useState(undefined);
+  const [narrow, setNarrow] = React11.useState(false);
+  const scrollRef = React11.useRef(null);
   const content = props.content;
   const text = content !== undefined && content.kind === "text" ? content.text : "";
-  const parsed = React10.useMemo(() => parseMarkdown(text), [text]);
+  const parsed = React11.useMemo(() => parseMarkdown(text), [text]);
   const resource = props.useResource === undefined ? undefined : props.useResource(props.resourceAddress);
   const absolutePath = resource === undefined || resource.value === undefined ? undefined : resource.value.absolutePath;
-  const imageUrl = React10.useCallback((destination) => markdownImageUrl(document.baseURI, absolutePath, destination), [absolutePath]);
-  const labels = React10.useCallback((key) => t === undefined ? key : t(key), [t]);
-  React10.useEffect(() => {
+  const imageUrl = React11.useCallback((destination) => markdownImageUrl(document.baseURI, absolutePath, destination), [absolutePath]);
+  const labels = React11.useCallback((key) => t === undefined ? key : t(key), [t]);
+  React11.useEffect(() => {
     const host = scrollRef.current;
     if (host === null || typeof ResizeObserver === "undefined")
       return;
@@ -2620,7 +2746,7 @@ function MarkdownOutlineBody(props) {
     observer.observe(host);
     return () => observer.disconnect();
   }, []);
-  React10.useEffect(() => {
+  React11.useEffect(() => {
     const host = scrollRef.current;
     if (host === null || parsed.headings.length === 0) {
       setActiveId(undefined);
@@ -2640,7 +2766,7 @@ function MarkdownOutlineBody(props) {
       observer.observe(element);
     return () => observer.disconnect();
   }, [parsed, props.scrollportRef]);
-  const jump = React10.useCallback((id) => {
+  const jump = React11.useCallback((id) => {
     const host = scrollRef.current;
     if (host === null)
       return;
@@ -2658,7 +2784,7 @@ function MarkdownOutlineBody(props) {
     open ? "" : "dshss-md-shell-closed",
     narrow ? "dshss-md-shell-narrow" : ""
   ].filter(Boolean).join(" ");
-  return React10.createElement("div", { className: "dshss-md-host", ref: scrollRef }, React10.createElement("style", null, CSS), React10.createElement("div", { className: shellClass }, React10.createElement("nav", { className: "dshss-md-rail", "aria-label": labels("markdown.outline") }, React10.createElement("div", { className: "dshss-md-railHead" }, React10.createElement("button", {
+  return React11.createElement("div", { className: "dshss-md-host", ref: scrollRef }, React11.createElement("style", null, CSS), React11.createElement("div", { className: shellClass }, React11.createElement("nav", { className: "dshss-md-rail", "aria-label": labels("markdown.outline") }, React11.createElement("div", { className: "dshss-md-railHead" }, React11.createElement("button", {
     type: "button",
     className: "dshss-md-railToggle",
     "aria-expanded": open,
@@ -2668,12 +2794,12 @@ function MarkdownOutlineBody(props) {
       setOpen(next);
       writeOutlineOpen(next);
     }
-  }, React10.createElement("span", null, labels("markdown.outline")), React10.createElement("span", { className: "dshss-md-railCount" }, String(parsed.headings.length)))), open && tree.length === 0 ? React10.createElement("p", { className: "dshss-md-railEmpty" }, labels("markdown.noHeadings")) : null, open && tree.length > 0 ? React10.createElement("ul", { className: "dshss-md-railList dshss-md-railRoot" }, tree.map((node) => React10.createElement(OutlineNode, {
+  }, React11.createElement("span", null, labels("markdown.outline")), React11.createElement("span", { className: "dshss-md-railCount" }, String(parsed.headings.length)))), open && tree.length === 0 ? React11.createElement("p", { className: "dshss-md-railEmpty" }, labels("markdown.noHeadings")) : null, open && tree.length > 0 ? React11.createElement("ul", { className: "dshss-md-railList dshss-md-railRoot" }, tree.map((node) => React11.createElement(OutlineNode, {
     key: node.heading.id,
     node,
     activeId,
     onJump: jump
-  }))) : null), React10.createElement("article", { className: props.wrap === true ? "dshss-md-body dshss-md-body-wrap" : "dshss-md-body" }, parsed.frontmatter === undefined ? null : React10.createElement(FrontmatterBox, { source: parsed.frontmatter }), renderBlocks(parsed.blocks, { labels, wrap: props.wrap === true, imageUrl, activeId }))));
+  }))) : null), React11.createElement("article", { className: props.wrap === true ? "dshss-md-body dshss-md-body-wrap" : "dshss-md-body" }, parsed.frontmatter === undefined ? null : React11.createElement(FrontmatterBox, { source: parsed.frontmatter }), renderBlocks(parsed.blocks, { labels, wrap: props.wrap === true, imageUrl, activeId }))));
 }
 
 // src/client/index.js

@@ -19,6 +19,8 @@ mock.module(resolve(import.meta.dir, '..', 'src', 'client', 'browser', 'historyC
     faviconCalls.push({ ...entry });
     return { ok: true, updated: true };
   },
+  recordPreview: async () => ({ ok: true, updated: false }),
+  requestPreviews: async () => ({ ok: true, available: false, queued: 0 }),
   removeVisit: async () => ({ ok: true }),
   clearHistory: async () => ({ ok: true }),
 }));

@@ -86,6 +86,46 @@ test('a favicon attaches to the entry for its page and survives a restart', asyn
   expect(entries[0].favicon).toBe('https://example.com/icon.png');
 });
 
+test('a preview attaches to the entry, refuses junk, and survives a restart', async () => {
+  const store = createHistoryStore(file);
+  await store.visit({ url: 'https://example.com/a', title: 'A' });
+  const jpeg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AKgA/9k=';
+  expect(await store.preview({ url: 'https://example.com/a', preview: jpeg }))
+    .toEqual({ ok: true, updated: true });
+  // Idempotent re-upload of the same image writes nothing.
+  expect(await store.preview({ url: 'https://example.com/a', preview: jpeg }))
+    .toEqual({ ok: true, updated: false });
+  // Update-only: unknown address is a no-op, not an invented stub.
+  expect(await store.preview({ url: 'https://example.com/missing', preview: jpeg }))
+    .toEqual({ ok: true, updated: false });
+  // Only bounded image data URLs pass; scripts and oversize blobs are refused.
+  expect(await store.preview({ url: 'https://example.com/a', preview: 'data:text/html;base64,AAAA' }))
+    .toEqual({ ok: false, error: 'invalid-input' });
+  expect(await store.preview({ url: 'https://example.com/a', preview: `data:image/jpeg;base64,${'A'.repeat(300 * 1024)}` }))
+    .toEqual({ ok: false, error: 'invalid-input' });
+  const second = createHistoryStore(file);
+  const { entries } = await second.list();
+  expect(entries[0].preview).toBe(jpeg);
+  expect(entries[0].previewAt).toBeGreaterThan(0);
+});
+
+test('previews beyond the retention window are pruned from the file', async () => {
+  const { PREVIEW_KEEP, MAX_ENTRIES } = await import('../index.js');
+  const store = createHistoryStore(file);
+  const jpeg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AKgA/9k=';
+  for (let index = 0; index < PREVIEW_KEEP + 5 && index < MAX_ENTRIES; index += 1) {
+    await store.visit({ url: `https://example.com/${index}`, title: String(index) });
+    await store.preview({ url: `https://example.com/${index}`, preview: jpeg });
+  }
+  const raw = JSON.parse(await readFile(file, 'utf8'));
+  expect(raw.entries).toHaveLength(PREVIEW_KEEP + 5);
+  expect(raw.entries[0].preview).toBe(jpeg);
+  expect(raw.entries[raw.entries.length - 1].preview).toBeUndefined();
+  // A fresh store reads the pruned file and still works.
+  const second = createHistoryStore(file);
+  expect((await second.list()).entries).toHaveLength(PREVIEW_KEEP + 5);
+});
+
 test('entries survive a new store over the same file', async () => {
   const first = createHistoryStore(file);
   await first.visit({ url: 'https://example.com/keep', title: 'Keep' });

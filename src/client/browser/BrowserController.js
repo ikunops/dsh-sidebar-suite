@@ -8,6 +8,7 @@
 import { parseBrowserAddress, titleFromUrl } from '../../shared/url.js';
 import { BROWSER_STORAGE_PREFIX } from '../constants.js';
 import { recordVisit, recordFavicon } from './historyClient.js';
+import { schedulePreviewCapture } from './pageThumb.js';
 
 /** Maximum entries kept per tab stack. */
 const MAX_STACK = 100;
@@ -403,7 +404,11 @@ export function createBrowserSession(options) {
       if (guest === el) observe(false);
     });
     el.addEventListener('did-stop-loading', () => {
-      if (guest === el) observe(false);
+      if (guest !== el) return;
+      observe(false);
+      // The page just finished loading: schedule the recent-tile preview capture
+      // for the committed address (best-effort; skipped for iframe guests).
+      schedulePreviewCapture(el, state.entries[state.index]?.url);
     });
     el.addEventListener('page-title-updated', () => {
       if (guest === el) observe(true);

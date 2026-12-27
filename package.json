@@ -1,6 +1,6 @@
 {
   "name": "dsh-sidebar-browser-suite",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Sidebar browser, persistent history and Markdown outline for DSH",
   "license": "AGPL-3.0-only",
   "type": "module",
@@ -18,12 +18,14 @@
   },
   "exports": {
     ".": "./index.js",
+    "./thumbnailer": "./thumbnailer.js",
     "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
   "files": [
     "index.js",
+    "thumbnailer.js",
     "client.js",
     "cordis.patch.yml",
     "locale",

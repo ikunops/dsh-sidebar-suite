@@ -48,9 +48,13 @@ function letterFor(url) {
   return match === null ? undefined : match[0].toUpperCase();
 }
 
+/** Shape of an acceptable preview data URL (only what the host stores). */
+const PREVIEW_PATTERN = /^data:image\/(jpeg|png|webp);base64,/;
+
 /**
- * @param {{ url: string, favicon?: string }} props - page address plus the
- *   favicon the host recorded for it, when there is one.
+ * @param {{ url: string, favicon?: string, preview?: string }} props - page
+ *   address plus the favicon and preview image the host recorded, when there
+ *   are any.
  * @returns {React.ReactElement} the tile preview.
  */
 export function TilePreview(props) {
@@ -58,12 +62,25 @@ export function TilePreview(props) {
     ? props.favicon
     : undefined;
   const known = recorded ?? faviconFor(props.url);
+  const preview = typeof props.preview === 'string' && PREVIEW_PATTERN.test(props.preview)
+    ? props.preview
+    : undefined;
   // Call sites key this element by url, so a different page remounts and
   // retries its own icon instead of inheriting this instance's failure state.
   const [failed, setFailed] = React.useState(false);
+  const [previewFailed, setPreviewFailed] = React.useState(false);
 
   let body;
-  if (known !== undefined && !failed) {
+  if (preview !== undefined && !previewFailed) {
+    body = h('img', {
+      className: 'dshss-start-thumb',
+      src: preview,
+      alt: '',
+      loading: 'lazy',
+      draggable: false,
+      onError: () => setPreviewFailed(true),
+    });
+  } else if (known !== undefined && !failed) {
     body = h('img', {
       className: 'dshss-start-favicon',
       src: known,

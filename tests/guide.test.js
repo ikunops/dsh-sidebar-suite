@@ -88,6 +88,8 @@ mock.module(resolve(import.meta.dir, '..', 'src', 'client', 'browser', 'historyC
   recordVisit: async () => {},
   removeVisit: async () => {},
   clearHistory: async () => {},
+  recordPreview: async () => ({ ok: true, updated: false }),
+  requestPreviews: async () => ({ ok: true, available: false, queued: 0 }),
 }));
 
 const { GuideStart } = await import('../src/client/guide/GuideStart.js');

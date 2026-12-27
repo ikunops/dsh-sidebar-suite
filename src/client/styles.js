@@ -91,7 +91,8 @@ html:has([data-dockkit-pointer]) .dshss-webview { pointer-events: none; }
 .dshss-start-tile { display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 0 0 9px; overflow: hidden; border: 0.5px solid var(--dsw-alias-border-l2, rgba(127,127,127,0.22)); border-radius: 10px; background: var(--dsw-alias-bg-layer-1, rgba(127,127,127,0.06)); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .dshss-start-tile:hover { border-color: var(--dsw-alias-border-l1, rgba(127,127,127,0.35)); background: var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,0.1)); }
 .dshss-start-tile:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); outline-offset: -2px; }
-.dshss-start-shot { display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 10; margin-bottom: 8px; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,0.1)); }
+.dshss-start-shot { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 10; margin-bottom: 8px; overflow: hidden; color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary)); background: var(--dsw-alias-bg-layer-2, rgba(127,127,127,0.1)); }
+.dshss-start-thumb { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
 .dshss-start-favBox { display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; overflow: hidden; border: 0.5px solid var(--dsw-alias-border-l2, rgba(127,127,127,0.16)); border-radius: 14px; background: var(--dsw-alias-bg-layer-1, rgba(127,127,127,0.08)); }
 .dshss-start-favicon { width: 36px; height: 36px; object-fit: contain; border-radius: 8px; }
 .dshss-start-favLetter { font-size: 22px; font-weight: 600; line-height: 1; color: var(--dsw-alias-label-secondary); }

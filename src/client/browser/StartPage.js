@@ -8,7 +8,7 @@
  * session file address, and the tab kinds are the suite's own registrations.
  */
 import * as React from 'react';
-import { fetchHistory } from './historyClient.js';
+import { useRecentPages } from './recentPages.js';
 import { fileAddressFor } from '../../shared/address.js';
 import { parseBrowserAddress } from '../../shared/url.js';
 import { TilePreview } from './pagePreview.js';
@@ -31,27 +31,10 @@ const RECENT_TILES = 6;
 export function StartPage(props) {
   const { t, sessionId, session, focusAddress, onOpenHistory, onOpenResource } = props;
   const [query, setQuery] = React.useState('');
-  const [entries, setEntries] = React.useState([]);
-  const [status, setStatus] = React.useState('loading');
+  const { entries, status } = useRecentPages();
   const [fileOpen, setFileOpen] = React.useState(false);
   const [filePath, setFilePath] = React.useState('');
   const [fileFailure, setFileFailure] = React.useState(undefined);
-
-  React.useEffect(() => {
-    let alive = true;
-    fetchHistory()
-      .then((data) => {
-        if (!alive) return;
-        setEntries(Array.isArray(data.entries) ? data.entries : []);
-        setStatus('ready');
-      })
-      .catch(() => {
-        if (alive) setStatus('error');
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
 
   const needle = query.trim().toLowerCase();
   const matches = needle === ''
@@ -145,7 +128,7 @@ export function StartPage(props) {
           title: entry.url,
           onClick: () => session.loadInput(entry.url),
         },
-        h(TilePreview, { key: entry.url, url: entry.url, favicon: entry.favicon }),
+        h(TilePreview, { key: entry.url, url: entry.url, favicon: entry.favicon, preview: entry.preview }),
         h('span', { className: 'dshss-start-tileTitle' }, entry.title || entry.url),
         entry.title && entry.title !== entry.url
           ? h('span', { className: 'dshss-start-tileUrl' }, entry.url)

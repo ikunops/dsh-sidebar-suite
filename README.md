@@ -5,7 +5,8 @@ DSH（DeepSeek Harness）右侧栏浏览器套件，作为一个外部插件包�
 解决两件事：
 
 1. **浏览器历史记录**：右侧栏的浏览器在重启 DSH、切换到别的会话之后，仍然能看到访问过的地址并一键重开。
-2. **Markdown 目录**：打开 `.md` 文件时，正文左侧给出按标题层级生成的目录，点击即跳转到对应标题。
+2. **页面预览**：最近打开的磁贴显示真实网页缩略图（浏览时自动截屏 + 宿主无头补拍），不再只是图标。
+3. **Markdown 目录**：打开 `.md` 文件时，正文左侧给出按标题层级生成的目录，点击即跳转到对应标题。
 
 ## 它提供什么
 
@@ -19,7 +20,7 @@ DSH（DeepSeek Harness）右侧栏浏览器套件，作为一个外部插件包�
 
 历史记录存在 `$DSH_HOME/sidebar-suite/browser-history.json`（默认 `~/.dsh/sidebar-suite/browser-history.json`），由 Host 半写入，因此与使用哪个浏览器窗口无关。
 
-最近打开的磁贴会尽量显示每个页面的站点图标（favicon）：桌面端浏览器加载页面时把 favicon 随历史一并记录，已记录的条目之后直接显示；没记录到的 http(s) 页面回退到 `<域名>/favicon.ico`；再不行就显示域名首字母或文件标记，图标加载失败也会自动换成字母，不会出现裂图。
+最近打开的磁贴会尽量显示每个页面的**真实网页预览**（页面顶部的 480×300 缩略图），而不是只有站点图标：桌面端浏览器加载页面约 1.5 秒后自动截屏并随历史一并记录；没截到的 http(s) 页面，起始页/新标签页加载时会请宿主用本机已有的 Edge/Chrome（无头模式，不下载任何东西）后台补拍，拍好自动刷新；两者都不可用时回退到 favicon → `<域名>/favicon.ico` → 域名首字母，图标加载失败也会自动换成字母，不会出现裂图。预览只保留最近 80 条、7 天后自动重拍，历史文件不会无限膨胀。
 
 ## 边界
 
@@ -39,7 +40,8 @@ node scripts/build-client.mjs
 bun test
 ```
 
-- `index.js`：Host 半，注册 `/dsh-sidebar-browser-suite/history` 路由。
+- `index.js`：Host 半，注册 `/dsh-sidebar-browser-suite/history` 路由（含页面预览的记录与后台补拍）。
+- `thumbnailer.js`：Host 半的无头截屏服务，复用本机 Edge/Chrome，按需启动、空闲自动退出。
 - `src/client`：客户端半，`src/client/index.js` 是入口，构建脚本把 React 留作外部依赖并包成 `window.__ModuleLoader__.load(...)`。
 - `src/shared`：宿主与客户端共用的纯函数（地址解析、Markdown 解析、时间分桶、资源地址）。
 - `cordis.patch.yml`：把插件行插入 profile。
