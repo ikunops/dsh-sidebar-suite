@@ -1,6 +1,6 @@
 {
   "name": "dsh-sidebar-browser-suite",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Sidebar browser, persistent history and Markdown outline for DSH",
   "license": "AGPL-3.0-only",
   "type": "module",
@@ -14,7 +14,7 @@
     "url": "https://github.com/ikunops/dsh-sidebar-browser-suite/issues"
   },
   "engines": {
-    "dsh": "^0.3.0-rc.5"
+    "dsh": "^0.4.0-rc.2"
   },
   "exports": {
     ".": "./index.js",
